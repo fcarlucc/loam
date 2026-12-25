@@ -76,7 +76,8 @@ export class OllamaEngine implements Engine {
   constructor(readonly config: EngineConfig) {
     // Starting and stopping runs `brew services`, which manages the one Ollama at the default address: only the
     // built-in engine pointing there can use it, never another Ollama (it would start or stop the wrong one).
-    this.supports = { ...OLLAMA_FEATURES, power: config.builtin && isHomebrewOllamaUrl(config.baseUrl) };
+    // Homebrew's service is a macOS thing: elsewhere the app can't start or stop Ollama yet.
+    this.supports = { ...OLLAMA_FEATURES, power: process.platform === "darwin" && config.builtin && isHomebrewOllamaUrl(config.baseUrl) };
   }
 
   private url(path: string) {

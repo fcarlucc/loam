@@ -4,12 +4,13 @@ Thanks for helping. Issues and pull requests are welcome: bugs, features from th
 
 ## Setup
 
-Requirements: macOS, Node.js `^22.13.0 || >=23.4.0`, and Ollama (the official app, or Homebrew's `brew install ollama`).
+Requirements: macOS or Linux, Node.js `^22.13.0 || >=23.4.0`, and Ollama (the official app, Homebrew's
+`brew install ollama`, or the Linux installer).
 
 ```bash
 npm install
-npm run dev       # with Homebrew's Ollama: starts it, and stops it when the app exits
-npm run dev:raw   # with the Ollama app, or any Ollama already running
+npm run dev       # on a Mac with Homebrew's Ollama: starts it, and stops it when the app exits
+npm run dev:raw   # with the Ollama app, on Linux, or with any Ollama already running
 ```
 
 ## Before you open a pull request
@@ -23,7 +24,7 @@ npm run test:ui    # browser tests of the UI, same fake Ollama (Chromium: npx pl
 ```
 
 `npm run test:e2e` also runs the lifecycle tests, which restart Homebrew's real Ollama service; they skip themselves
-when Ollama is already running.
+when Ollama is already running, and where there is no Homebrew (Linux). CI runs everything else on macOS and Ubuntu.
 
 The browser tests (`tests/ui`, [Playwright](https://playwright.dev)) start the app with a throwaway database and a
 fake Ollama, like the API tests, and click through the main flows: sending and stopping a reply, versions, branching,

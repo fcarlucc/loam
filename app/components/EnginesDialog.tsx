@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { KIND_LABEL, PRESETS, parseEngineName, parseEngineUrl } from "@/lib/engines/presets";
 import type { EngineConfig, EngineKind, EngineModels } from "@/lib/types";
 import { PencilIcon, TrashIcon, XIcon } from "./icons";
+import { useSystemInfo } from "./useSystemInfo";
 
 const buttonClass = "rounded-lg border border-border px-2.5 py-1 text-xs transition-colors hover:border-accent disabled:opacity-40";
 const fieldClass = "rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent";
@@ -16,6 +17,9 @@ const json = (method: string, body: unknown) => ({ method, headers: { "Content-T
 // The engines the app talks to: add one from a preset or by hand, rename it, change its URL, test it, remove it.
 export function EnginesDialog({ engines, onClose, onChanged }: { engines: EngineModels[]; onClose: () => void; onChanged: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // Presets for servers that only exist on one system (MLX on a Mac) are offered there only.
+  const system = useSystemInfo();
+  const presets = PRESETS.filter((p) => !p.only || p.only === system?.platform);
   const [remoteAllowed, setRemoteAllowed] = useState(false);
   const [editing, setEditing] = useState<"new" | string | null>(null); // "new", or the id being edited
   const [draft, setDraft] = useState<Draft>({ name: "", kind: "openai", baseUrl: "" });
@@ -290,7 +294,7 @@ export function EnginesDialog({ engines, onClose, onChanged }: { engines: Engine
             <section className="flex flex-col gap-2">
               <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Add an engine</h3>
               <div className="flex flex-wrap gap-2">
-                {PRESETS.map((p) => (
+                {presets.map((p) => (
                   <button key={p.name} onClick={() => startAdd(p)} title={`${p.note} · ${p.baseUrl}`} className={buttonClass}>
                     {p.name}
                   </button>

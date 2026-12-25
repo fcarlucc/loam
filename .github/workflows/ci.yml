@@ -10,8 +10,13 @@ permissions:
 
 jobs:
   check:
-    # macOS, like the app's users: some routes read this Mac's chip and memory.
-    runs-on: macos-latest
+    # On every system the app supports: some routes read the computer's chip and memory, and the launcher
+    # (scripts/dev.mjs) starts and stops processes.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +34,11 @@ jobs:
 
   test-ui:
     # Browser tests of the UI, against the app and a fake Ollama (see tests/ui).
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +53,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.os }}
           path: |
             playwright-report
             test-results

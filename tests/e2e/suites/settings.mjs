@@ -70,11 +70,12 @@ export function settingsSuite(env) {
       await env.api.put("/api/settings", { defaults: {} });
     });
 
-    it("reports this Mac's chip and memory", async () => {
+    it("reports this computer's chip, memory and system", async () => {
       const { status, data } = await env.api.json("/api/system");
       assert.equal(status, 200);
+      assert.equal(data.platform, process.platform);
       assert.ok(data.memoryBytes > 1024 ** 3);
-      assert.ok(data.chip === null || typeof data.chip === "string");
+      assert.ok(data.chip === null || (typeof data.chip === "string" && data.chip !== "" && data.chip !== "unknown"));
     });
 
     it("usage totals match the database", async () => {

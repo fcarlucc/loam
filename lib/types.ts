@@ -119,7 +119,8 @@ export type SearchHit = {
   snippet: string | null;
 };
 
-export type SystemInfo = { chip: string | null; memoryBytes: number };
+// `platform` is Node's process.platform: "darwin" on a Mac, "linux", "win32".
+export type SystemInfo = { chip: string | null; memoryBytes: number; platform: string };
 
 export type Usage = {
   totals: { chats: number; sent: number; replies: number; tokens: number; generatingMs: number };

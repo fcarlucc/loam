@@ -16,7 +16,7 @@ export const CATALOG: CatalogModel[] = [
   { name: "deepseek-r1:8b", label: "DeepSeek R1 8B", sizeGb: 5.2, note: "Step-by-step reasoning" },
 ];
 
-// Will a model of this download size run on this Mac? An estimate: while running a model takes about its
+// Will a model of this download size run on this computer? An estimate, made for a Mac: while running a model takes about its
 // download size plus ~1.5 GB for the conversation, and macOS lets the GPU use roughly 75% of the memory.
 export type Fit = "good" | "tight" | "too-big";
 export const modelBudgetGb = (memoryGb: number) => memoryGb * 0.75;
