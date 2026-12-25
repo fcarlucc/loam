@@ -1,0 +1,33 @@
+name: Feature request
+description: Something Loam should do, or do better
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Loam is built on three principles: **local-first** (no account, no server of its own, nothing that needs a
+        connection to work), **simple** (few things, done well) and **hardware-aware**. The
+        [roadmap](https://github.com/fcarlucc/loam#roadmap) says what is planned; a search of the open issues may find your idea.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation, more than the solution. "I can't tell which of my models is faster on long prompts" helps more than "add a chart".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you imagine it. A sketch or a screenshot of another app is welcome.
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today instead
+  - type: checkboxes
+    id: local
+    attributes:
+      label: Local-first
+      options:
+        - label: It works without an account and without a connection (apart from downloading a model, which the user starts).
+          required: true

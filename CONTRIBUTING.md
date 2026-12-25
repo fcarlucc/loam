@@ -53,6 +53,8 @@ browser saw (`npx playwright show-report`). To watch them run: `npx playwright t
 - **Never use real chats** in tests, screenshots or bug reports. Tests use a throwaway database
   (`OLLAMA_WRAP_DATA_DIR`).
 - Keep pull requests small and focused, with a short description of what changes for the user.
+- **A change a user would notice gets a line in [`CHANGELOG.md`](CHANGELOG.md)**, under "Unreleased", in the same
+  pull request: what changed for them, in their words, not the commit's. A refactoring or a test doesn't need one.
 
 ## Reporting a security issue
 
