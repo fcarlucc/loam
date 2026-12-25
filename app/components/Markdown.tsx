@@ -80,7 +80,8 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
         <span className="font-mono">{language || "text"}</span>
         <CopyButton text={text} label="Copy code" />
       </div>
-      <pre>{children}</pre>
+      {/* Reachable from the keyboard, so that a long line can be scrolled with the arrows. */}
+      <pre tabIndex={0}>{children}</pre>
     </div>
   );
 }
@@ -106,7 +107,7 @@ const components: Components = {
   },
   table({ children }) {
     return (
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table>{children}</table>
       </div>
     );

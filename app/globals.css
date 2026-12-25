@@ -15,20 +15,20 @@
   --sidebar: #e8e6e0;
   --border: #d9d6ce;
   --fg: #1c1b19;
-  --fg-muted: #6c6860;
+  --fg-muted: #646058;
   --accent: #d92d2d;
   --accent-grad: linear-gradient(180deg, #ff5a4f 0%, #d12222 100%);
   --accent-fg: #ffffff;
   --accent-soft: #fde3e0;
-  --ok: #1f9d55;
-  --danger: #e8780c;
+  --ok: #17703c;
+  --danger: #9c4600;
   --gloss-edge: rgb(255 255 255 / 1);
   --code-bg: #f3f1ec;
   --viz-1: #2a78d6; /* chart series, validated against the light surface */
-  --hl-comment: #8a867c;
+  --hl-comment: #6c6860;
   --hl-keyword: #c2255c;
-  --hl-string: #2b8a3e;
-  --hl-number: #d9480f;
+  --hl-string: #237032;
+  --hl-number: #b83b08;
   --hl-title: #1c64d6;
   --hl-type: #7048e8;
   --hl-meta: #0b7285;
