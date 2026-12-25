@@ -1,7 +1,7 @@
 // Where the database lives (lib/data-dir.ts), and how one from an earlier version is moved there: whole, once,
 // and never when that could lose anything. Everything here happens in throwaway folders.
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -293,6 +293,34 @@ test("while another copy of the app is moving the database, this one waits, then
   holder.exec("ROLLBACK");
   holder.close();
   assert.equal(prepare(m).file, join(m.newDir, "loam.db"), "once the lock is free the move goes through");
+});
+
+// The way to lose every chat: an empty loam.db keeps the old database from being moved, so the user deletes it, but
+// not the -wal beside it that a killed app left.
+test("the side files of a deleted database don't overwrite the one that is moved there", () => {
+  for (const options of [{}, { rename: exdev }]) {
+    const m = machine();
+    write(m.oldFile, 800).close();
+    mkdirSync(m.newDir, { recursive: true });
+    const live = join(root, `live-${n++}.db`);
+    const db = write(live, 1);
+    for (const suffix of ["-wal", "-shm"]) copyFileSync(live + suffix, join(m.newDir, `loam.db${suffix}`));
+    db.close();
+    const { file } = prepare(m, options);
+    assert.equal(file, join(m.newDir, "loam.db"));
+    assert.equal(count(file), 800, "every message is there");
+  }
+});
+
+test("a link to a database kept elsewhere: the database is moved, not the link", { skip: process.platform === "win32" }, () => {
+  const m = machine();
+  const real = join(m.cwd, "kept-here.db");
+  write(real, 30).close();
+  symlinkSync("../kept-here.db", m.oldFile);
+  const { file } = prepare(m);
+  assert.equal(file, join(m.newDir, "loam.db"));
+  assert.equal(count(file), 30);
+  assert.equal(prepare(m).file, file, "and the next start finds it there");
 });
 
 // Several copies of the app started in the same millisecond, each as its own process.

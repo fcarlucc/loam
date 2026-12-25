@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -45,6 +45,8 @@ type MoveOptions = {
 export function moveDatabase(from: string, to: string, { rename = renameSync, remove = rmSync, log = () => {} }: MoveOptions = {}): boolean {
   try {
     if (existsSync(to)) throw new Error("there is a database there already");
+    // A link to a database kept elsewhere: the database is what moves. A link that moved could lead nowhere.
+    from = realpathSync(from);
     // SQLite keeps recent changes in a second file (-wal). Fold them into the database, so that the one file
     // is all of it. Closing the last connection then removes the -wal and -shm files.
     const conn = new DatabaseSync(from, { timeout: 5000 });
@@ -60,6 +62,9 @@ export function moveDatabase(from: string, to: string, { rename = renameSync, re
       return false;
     }
     mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+    // Side files of a database that was deleted from there. SQLite would take them for changes to the one that
+    // arrives, and replace its contents with theirs. Without their database they are of no use.
+    for (const suffix of ["-wal", "-shm"]) rmSync(`${to}${suffix}`, { force: true });
     try {
       rename(from, to); // on one disk this is a single step
       return true;
