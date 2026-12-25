@@ -60,7 +60,10 @@ export function migrate(conn: DatabaseSync, migrations: Migration[] = MIGRATIONS
     if (migration.version <= schemaVersion(conn)) continue;
     if (migration.ownTransactions) {
       migration.up(conn);
-      conn.exec(`PRAGMA user_version = ${migration.version}`);
+      // Never back: another copy of the app may have run the next migrations meanwhile, and they would run twice.
+      conn.exec("BEGIN IMMEDIATE");
+      if (migration.version > schemaVersion(conn)) conn.exec(`PRAGMA user_version = ${migration.version}`);
+      conn.exec("COMMIT");
       continue;
     }
     // IMMEDIATE takes the write lock first: two processes opening the same file can't both run the migration.

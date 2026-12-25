@@ -179,3 +179,14 @@ test("2: benchmarks saved before protocols had a number are kept, as protocol 1"
   ]);
   db.close();
 });
+
+test("a slow first migration never takes the version back past what another copy of the app has done", () => {
+  const db = open();
+  const meanwhile = [
+    { version: 1, name: "slow", ownTransactions: true, up: (conn) => conn.exec("PRAGMA user_version = 2") }, // the other copy got here first
+    { version: 2, name: "once", up: () => assert.fail("ran twice") },
+  ];
+  migrate(db, meanwhile);
+  assert.equal(schemaVersion(db), 2);
+  db.close();
+});
