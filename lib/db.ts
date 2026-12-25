@@ -29,7 +29,8 @@ function db() {
     // OLLAMA_WRAP_DATA_DIR lets the end-to-end tests use a throwaway database instead of your chats.
     const dir = process.env.OLLAMA_WRAP_DATA_DIR || join(process.cwd(), "data");
     mkdirSync(dir, { recursive: true });
-    g.__db = new DatabaseSync(join(dir, "ollama-wrap.db"));
+    // Another copy of the app may be writing: wait for it a moment instead of failing at once.
+    g.__db = new DatabaseSync(join(dir, "ollama-wrap.db"), { timeout: 5000 });
   }
   // Runs once per module load, so a hot reload also migrates the connection it inherits.
   if (!migrated) {
@@ -413,14 +414,14 @@ export function addBenchmark(r: Omit<BenchmarkResult, "id" | "createdAt">) {
     .run(r.engine, r.model, Date.now(), r.cold ? 1 : 0, r.tokens, r.tokensPerSecond, r.promptPerSecond, r.loadMs, r.totalMs);
 }
 
-export function listBenchmarks(limit = 50): BenchmarkResult[] {
+export function listBenchmarks(): BenchmarkResult[] {
   const rows = db()
     .prepare(
       `SELECT id, engine, model, created_at AS createdAt, cold, tokens, tokens_per_second AS tokensPerSecond,
               prompt_per_second AS promptPerSecond, load_ms AS loadMs, total_ms AS totalMs
-         FROM benchmarks ORDER BY id DESC LIMIT ?`,
+         FROM benchmarks ORDER BY id DESC`,
     )
-    .all(limit) as (Omit<BenchmarkResult, "cold"> & { cold: number })[];
+    .all() as (Omit<BenchmarkResult, "cold"> & { cold: number })[];
   return rows.map((r) => ({ ...r, cold: r.cold === 1 }));
 }
 
