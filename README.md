@@ -70,7 +70,7 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 
 ## Getting started
 
-Requirements: macOS or Linux, Node.js `^22.13.0 || >=23.4.0`, and at least one engine (see below).
+Requirements: macOS or Linux, Node.js `^22.16.0 || >=24.0.0`, and at least one engine (see below).
 
 ```bash
 npm install

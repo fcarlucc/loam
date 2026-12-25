@@ -4,7 +4,7 @@ Thanks for helping. Issues and pull requests are welcome: bugs, features from th
 
 ## Setup
 
-Requirements: macOS or Linux, Node.js `^22.13.0 || >=23.4.0`, and Ollama (the official app, Homebrew's
+Requirements: macOS or Linux, Node.js `^22.16.0 || >=24.0.0`, and Ollama (the official app, Homebrew's
 `brew install ollama`, or the Linux installer).
 
 ```bash
