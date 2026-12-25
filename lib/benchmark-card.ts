@@ -156,11 +156,13 @@ export function runsText(data: CardData) {
   const counts = data.models.map((m) => m.generation.runs);
   const [low, high] = [Math.min(...counts), Math.max(...counts)];
   if (high === 1) return data.models.length > 1 ? "Single run each" : "Single run";
+  if (low === 1) return `1 to ${high} runs per model`;
   return low === high ? `Median of ${high} runs` : `Median of ${low} to ${high} runs`;
 }
 
 export function modeText(data: CardData) {
   const modes = new Set(data.models.map((m) => m.mode));
+  if (modes.has(null)) return ""; // a run from before there were modes: none to name for the whole card
   const [mode] = modes;
   return modes.size > 1 ? "Mixed modes" : mode ? `${mode[0].toUpperCase()}${mode.slice(1)} mode` : "";
 }

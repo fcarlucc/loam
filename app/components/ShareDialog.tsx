@@ -15,7 +15,15 @@ const buttonClass = "rounded-lg border border-border px-3 py-1.5 text-sm hover:b
 
 // Makes a card of the latest results, to post somewhere: a picture, or the same data as JSON or Markdown. It is all
 // done in the page, and what may be on a card is decided in lib/benchmark-card.ts.
-export function ShareDialog({ results, onClose }: { results: BenchmarkResult[]; onClose: () => void }) {
+export function ShareDialog({
+  results,
+  engineName,
+  onClose,
+}: {
+  results: BenchmarkResult[];
+  engineName: (id: string) => string; // the user's own name for it: shown in this dialog, never on the card
+  onClose: () => void;
+}) {
   const protocol = newestProtocol(results);
   const [chosen, setChosen] = useState<number[]>(() =>
     results
@@ -45,6 +53,7 @@ export function ShareDialog({ results, onClose }: { results: BenchmarkResult[]; 
 
   // In the order of the card, the fastest first.
   const listed = useMemo(() => [...results].sort((a, b) => b.tokensPerSecond - a.tokensPerSecond), [results]);
+  const manyEngines = new Set(results.map((r) => r.engine)).size > 1;
   const picked = useMemo(() => results.filter((r) => chosen.includes(r.id)), [results, chosen]);
   const hardware = commonHardware(picked);
   const data = useMemo(() => cardData(picked, { hardware: withHardware }), [picked, withHardware]);
@@ -123,7 +132,7 @@ export function ShareDialog({ results, onClose }: { results: BenchmarkResult[]; 
                       onChange={(e) => setChosen((c) => (e.target.checked ? [...c, r.id] : c.filter((id) => id !== r.id)))}
                       className="shrink-0 accent-accent"
                     />
-                    <span className={`truncate font-mono text-[13px] ${excluded ? "text-muted" : ""}`}>{publicModelName(r.model)}</span>
+                    <span className={`truncate font-mono text-[13px] ${excluded ? "text-muted" : ""}`}>{publicModelName(r.model)}{manyEngines && ` · ${engineName(r.engine)}`}</span>
                   </label>
                   {excluded && (
                     <p id={`share-why-${r.id}`} className="pl-[21px] text-xs text-muted">

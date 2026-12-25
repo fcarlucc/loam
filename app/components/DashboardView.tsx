@@ -498,11 +498,15 @@ export function DashboardView({
               )}
 
               {latest.length > 0 && (
-                <button onClick={() => setSharing(true)} className="self-start rounded-lg border border-border px-3 py-1.5 text-sm hover:border-accent">
+                <button
+                  onClick={() => setSharing(true)}
+                  disabled={progress !== null} // the results are about to change
+                  className="self-start rounded-lg border border-border px-3 py-1.5 text-sm hover:border-accent disabled:opacity-40"
+                >
                   Share…
                 </button>
               )}
-              {sharing && <ShareDialog results={latest} onClose={() => setSharing(false)} />}
+              {sharing && <ShareDialog results={latest} engineName={engineName} onClose={() => setSharing(false)} />}
 
               {latest.length > 0 && (
                 <>

@@ -101,7 +101,8 @@ function footer(data: CardData, c: Colors) {
 // The first round number above the fastest run: the end of the scale when there is no other model to compare with.
 function roundAbove(n: number) {
   const unit = 10 ** Math.floor(Math.log10(n));
-  return unit * ([1.5, 2, 3, 4, 5, 6, 8, 10].find((step) => step * unit > n * 1.05) ?? 15);
+  const end = unit * ([1.5, 2, 3, 4, 5, 6, 8, 10].find((step) => step * unit > n * 1.05) ?? 15);
+  return Number(end.toPrecision(2)); // 0.3, not 0.30000000000000004
 }
 
 // One model: its speed as large as it goes, everything else measured beside it, and the bar on a scale of its own.
@@ -166,7 +167,7 @@ function manyModels(data: CardData, c: Colors) {
         m.quantization,
         mixedEngines && engineText(m.engine),
         m.firstTokenMs && `First token ${formatTime(m.firstTokenMs.median)}`,
-        reading && `Reading ${formatSpeed(reading.median)} tok/s`,
+        reading && `${long ? "Long prompt" : "Reading"} ${formatSpeed(reading.median)} tok/s`,
       ],
       60,
     );

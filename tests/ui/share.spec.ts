@@ -108,3 +108,17 @@ for (const { colorScheme, width } of [{ colorScheme: "light", width: 360 }, { co
     expect(await dialog(page).evaluate((d) => Math.max(...[d, ...d.querySelectorAll("*")].map((e) => e.getBoundingClientRect().right)) - innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test("the same model on two engines can be told apart, and the user's name for an engine stays off the card", async ({ page }) => {
+  const [first, second] = results([SAMPLES[0], { ...SAMPLES[0], speed: 80, engine: { name: "Private name", kind: "openai", version: null } }]);
+  await page.route("**/api/benchmark", (route) => route.fulfill({ json: { results: [first, { ...second, engine: "other" }], prompt: "A prompt.", protocol: 2 } }));
+  await openApp(page);
+  await page.getByRole("button", { name: "Usage & benchmark" }).click();
+  await page.getByRole("tab", { name: /^Benchmark/ }).click();
+  await page.getByRole("button", { name: "Share…" }).click();
+  await expect(dialog(page).getByRole("checkbox", { name: "aurora:3b · other" })).toBeChecked();
+  await expect(dialog(page).getByRole("checkbox", { name: "aurora:3b · Ollama" })).toBeChecked();
+  const markdown = (await save(page, "Save Markdown")).content.toString();
+  expect(markdown).toContain("OpenAI-compatible");
+  expect(markdown).not.toContain("Private name");
+});

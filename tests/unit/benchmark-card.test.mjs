@@ -178,5 +178,26 @@ describe("writing it", () => {
     assert.match(svg, />Meadow-x+…</, "the publisher goes before the model does");
   });
 
+  it("a long prompt's reading speed is never called just reading", () => {
+    const long = details({ mode: "extended", longReading: spread(333) });
+    const two = cardSvg(card([result({ details: long }), result({ id: 2, details: long })]), { theme: "dark" });
+    assert.equal(two.match(/Long prompt 333 tok\/s/g).length, 2);
+    assert.doesNotMatch(two, /Reading/);
+    assert.match(cardSvg(card([result({ details: long })]), { theme: "dark" }), /Reading, long prompt/);
+    // One model has only the short one: that is the one they have in common.
+    assert.match(cardSvg(card([result({ details: long }), result({ id: 2 })]), { theme: "dark" }), /Reading 600 tok/);
+  });
+
+  it("a very slow model has a scale that reads well", () => {
+    const svg = cardSvg(card([result({ details: details({ generation: spread(0.25) }) })]), { theme: "dark" });
+    assert.match(svg, />0\.3 tok\/s</);
+  });
+
+  it("an old single run beside a newer result: no median and no mode claimed for both", () => {
+    const { markdown } = formats(card([result({ id: 2, details: null }), result()]));
+    assert.match(markdown, /1 to 5 runs per model · Protocol 2/);
+    assert.doesNotMatch(markdown, /Median|\bmodes?\b/);
+  });
+
   it("times read well", () => assert.deepEqual([92, 1180, 95_000].map(formatTime), ["92 ms", "1.2 s", "1.6 min"]));
 });
