@@ -6,9 +6,11 @@
 //   - every package the app needs to run, from package-lock.json (some never reach the build: naming one too
 //     many does no harm, leaving one out would);
 //   - every package carried in the package's own node_modules;
+//   - what those packages carry copied into their own files (Mermaid's parser, for one, brings Langium), which
+//     no list of dependencies says;
 //   - what Next carries inside itself, copied (next/dist/compiled) or merged into its server and its scripts;
 //   - what has no package among those: the fonts, and Tailwind's styles.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,7 +23,7 @@ export const ALLOWED = new Set(["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "A
 export const EXCEPTIONS = {
   elkjs: {
     license: "EPL-2.0",
-    note: "Used unmodified by Mermaid, for the layout of some diagrams. Its source code is available under the same license at https://github.com/kieler/elkjs (and that of the Eclipse Layout Kernel it is made from at https://github.com/eclipse/elk).",
+    note: "Used unmodified by Mermaid, for the layout of some diagrams, and built into the scripts of the pages. It stays under the Eclipse Public License: Loam's own MIT license doesn't cover it. Its source code is available under the same license at https://github.com/kieler/elkjs/tree/0.9.3 (and that of the Eclipse Layout Kernel it is made from at https://github.com/eclipse/elk).",
   },
   "caniuse-lite": {
     license: "CC-BY-4.0",
@@ -31,13 +33,27 @@ export const EXCEPTIONS = {
 
 // Packages that don't say everything in their own folder. `license`: the manifest names none. `text`: a file in
 // scripts/license-texts/, copied from the project's repository. `sameAs`: the package whose license file covers
-// this one too, being part of the same project.
+// this one too, being part of the same project. `note`: stands in for a text that doesn't exist. `also`: something to
+// add to it.
 export const OVERRIDES = {
   khroma: { license: "MIT" }, // its license file is there, only the manifest's field is missing
   "@next/env": { sameAs: "next" },
   "client-only": { sameAs: "react" },
   "rehype-katex": { text: "remark-math.txt" },
   "remark-math": { text: "remark-math.txt" },
+  // Its own license file is there. This is what the code it copied from others says, in comments the build drops.
+  cytoscape: { also: "Contains code by Koen Bok (Framer.js), Gaetan Renaudeau and Ralf S. Engelschall, each under the MIT license." },
+  // Copied into Mermaid and its parser: not installed, so their texts are here.
+  "chevrotain-allstar": { license: "MIT", text: "chevrotain-allstar.txt" },
+  fastdom: { license: "MIT", text: "fastdom.txt" },
+  "js-yaml": { license: "MIT", text: "js-yaml.txt" },
+  langium: { license: "MIT", text: "langium.txt" },
+  "path-browserify": { license: "MIT", text: "path-browserify.txt" },
+  "vscode-jsonrpc": { license: "MIT", text: "vscode-languageserver-node.txt" },
+  "vscode-languageserver-protocol": { license: "MIT", text: "vscode-languageserver-node.txt" },
+  "vscode-languageserver-textdocument": { license: "MIT", text: "vscode-languageserver-node.txt" },
+  "vscode-languageserver-types": { license: "MIT", text: "vscode-languageserver-node.txt" },
+  "vscode-uri": { license: "MIT", text: "vscode-uri.txt" },
   // Inside Next.
   "@edge-runtime/cookies": { text: "edge-runtime.txt" },
   "@edge-runtime/ponyfill": { text: "edge-runtime.txt" },
@@ -47,7 +63,15 @@ export const OVERRIDES = {
   "image-detector": { license: "MIT", sameAs: "next" },
   "next-devtools": { license: "MIT", sameAs: "next" },
   "next-server": { license: "MIT", sameAs: "next" },
+  undici: { license: "MIT", text: "undici.txt" },
+  llhttp: { license: "MIT", text: "llhttp.txt" },
   "string-hash": { note: "To the extent possible by law, The Dark Sky Company, LLC has waived all copyright and related or neighboring rights to this library: http://creativecommons.org/publicdomain/zero/1.0/" },
+};
+
+// What a package copied from others carries in turn, where nothing in the code says so.
+const INSIDE = {
+  "vscode-uri": [{ name: "path-browserify", version: "1.0.1" }],
+  undici: [{ name: "llhttp", version: "" }],
 };
 
 // "(MPL-2.0 OR Apache-2.0)" lets the user of the code choose: the first allowed one is taken. Anything joined by
@@ -99,6 +123,19 @@ function mergedIntoNext(next, carriedNext) {
   return found;
 }
 
+// The packages whose code was copied into the files of the one in `dir` when that was built: esbuild leaves a
+// comment above each piece, "// ../node_modules/.pnpm/langium@4.4.0/node_modules/langium/lib/syntax-tree.js".
+export function copiedInto(dir) {
+  const found = new Map();
+  for (const file of existsSync(dir) ? readdirSync(dir, { recursive: true }) : []) {
+    // Its own node_modules has packages with an entry of their own.
+    if (!/\.[cm]?js$/.test(file) || /(^|[/\\])node_modules[/\\]/.test(file) || !statSync(join(dir, file)).isFile()) continue;
+    const comments = readFileSync(join(dir, file), "utf8").matchAll(/^\/\/ (?:\.\.\/)*node_modules\/(?:\.pnpm\/([^/\s]+)\/node_modules\/)?((?:@[^/\s]+\/)?[^/\s]+)\//gm);
+    for (const [, folder, name] of comments) found.set(name, /[^@]@(\d[^_(]*)/.exec(folder ?? "")?.[1] ?? found.get(name) ?? "");
+  }
+  return [...found].map(([name, version]) => ({ name, version }));
+}
+
 // Everything to name: [{ name, version, dir, declared, from }]. `out` is the package's folder, being put together.
 export function distributed({ root = ROOT, out }) {
   const list = new Map();
@@ -119,7 +156,13 @@ export function distributed({ root = ROOT, out }) {
     const same = existsSync(full) && json(join(full, "package.json")).version === manifest.version;
     add({ name, version: manifest.version, dir: same ? full : join(carried, name), declared: manifest.license });
   }
+  // Only those not named yet: another version of the same package has the same license.
+  const named = new Set([...list.values()].map((item) => item.name));
   const next = join(root, "node_modules", "next");
+  // Of Next only what is carried counts: it comes with much more that the build leaves out.
+  for (const dir of [...[...list.values()].map((item) => item.dir).filter((d) => d !== next), join(carried, "next")]) {
+    for (const item of copiedInto(dir).flatMap((copy) => [copy, ...(INSIDE[copy.name] ?? [])])) if (!named.has(item.name)) add(item);
+  }
   const inside = new Set([...names(join(carried, "next", "dist", "compiled")), ...mergedIntoNext(next, join(carried, "next"))]);
   for (const name of inside) {
     const dir = join(next, "dist", "compiled", name);
@@ -139,7 +182,7 @@ export function check(items, { root = ROOT, exceptions = EXCEPTIONS, overrides =
   for (const item of items) {
     const override = overrides[item.name] ?? {};
     const exception = exceptions[item.name];
-    let text = item.text ?? readText(item.dir);
+    let text = item.text ?? (item.dir ? readText(item.dir) : "");
     if (!text && override.text) text = readFileSync(join(TEXTS, override.text), "utf8").trim();
     if (!text && override.sameAs) text = readText(join(root, "node_modules", override.sameAs));
     const declared = item.declared ?? override.license ?? licenseOf(text);
@@ -147,7 +190,7 @@ export function check(items, { root = ROOT, exceptions = EXCEPTIONS, overrides =
     const label = `${item.name} ${item.version}`.trim();
     if (!license) problems.push(`${label}: ${declared ? `the license ${declared} isn't on the list` : "no license named"}`);
     if (!text && !override.note) problems.push(`${label}: no license text`);
-    entries.push({ label, name: item.name, license, declared, text, note: exception?.note ?? override.note });
+    entries.push({ label, name: item.name, license, declared, text, note: exception?.note ?? override.note ?? override.also });
   }
   entries.sort((a, b) => a.label.localeCompare(b.label, "en"));
   return { entries, problems };

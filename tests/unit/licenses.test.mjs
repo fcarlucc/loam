@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { check, chooseLicense, distributed, licenseOf, render } from "../../scripts/licenses.mjs";
+import { check, chooseLicense, copiedInto, distributed, EXCEPTIONS, licenseOf, render } from "../../scripts/licenses.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const MIT = "Permission is hereby granted, free of charge, to any person";
@@ -58,12 +58,32 @@ describe("the licenses of what the package carries", () => {
     assert.match(text, /## a 1\.0\.0, b 1\.0\.0/);
   });
 
+  it("code that a package copied from others is found, and stops the packing until its license is known", () => {
+    const { dir: path } = pkg("bundler", {
+      "index.mjs": "var a;\n// ../../node_modules/.pnpm/langium@4.4.0/node_modules/langium/lib/a.js\nvar b;\n// ../../node_modules/.pnpm/@scope+x@1.2.3_peer@9.0.0/node_modules/@scope/x/b.js\n// node_modules/plain/c.js\n",
+      "index.d.ts": "// node_modules/types-only/a.js\n",
+    });
+    assert.deepEqual(copiedInto(path), [
+      { name: "langium", version: "4.4.0" },
+      { name: "@scope/x", version: "1.2.3" },
+      { name: "plain", version: "" },
+    ]);
+    assert.deepEqual(check([{ name: "plain", version: "2.0.0" }], none).problems, ["plain 2.0.0: no license named", "plain 2.0.0: no license text"]);
+  });
+
+  it("the source of what is under the EPL is pointed at in the version that is carried", () => {
+    const { version } = JSON.parse(readFileSync(join(ROOT, "node_modules", "elkjs", "package.json"), "utf8"));
+    assert.ok(EXCEPTIONS.elkjs.note.includes(`https://github.com/kieler/elkjs/tree/${version} `), `elkjs is now ${version}: check that its repository has that tag, and update the note`);
+  });
+
   it("every package the app needs to run is named, with nothing wrong", () => {
     // `dir` stands for a package being put together that carries nothing of its own yet.
     const items = distributed({ root: ROOT, out: join(dir, "nothing") });
     assert.deepEqual(check(items, { root: ROOT }).problems, []);
     const named = new Set(items.map((i) => i.name));
     for (const name of Object.keys(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies)) assert.ok(named.has(name), name);
-    for (const name of ["highlight.js", "d3-shape", "elkjs", "dompurify", "tailwindcss", "Geist and Geist Mono (fonts)"]) assert.ok(named.has(name), name);
+    for (const name of ["highlight.js", "d3-shape", "elkjs", "dompurify", "tailwindcss", "Geist and Geist Mono (fonts)",
+      // Not dependencies: copied into Mermaid's files.
+      "langium", "chevrotain-allstar", "vscode-jsonrpc", "vscode-uri", "path-browserify", "fastdom", "js-yaml"]) assert.ok(named.has(name), name);
   });
 });
