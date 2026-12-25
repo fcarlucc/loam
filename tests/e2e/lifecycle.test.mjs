@@ -232,7 +232,8 @@ for (const flavour of flavours) {
         const app = await startManaged({ port: null, env: { PORT: String(taken) } });
         const match = await waitFor(() => /Open http:\/\/localhost:(\d+)/.exec(app.output), { what: `dev.mjs to announce its port\n${app.output}` });
         app.port = Number(match[1]);
-        assert.equal(app.port, taken + 1);
+        // The one after it, unless the system happens to be using that one too (seen on Linux in CI).
+        assert.ok(app.port > taken && app.port <= taken + 3, `port ${app.port} after ${taken}`);
         await app.ready(120_000);
         await ollamaReady(app);
         ctrlC(app);

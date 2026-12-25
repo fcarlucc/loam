@@ -36,7 +36,14 @@ function portTaken(port) {
       socket.once("connect", () => done(true));
       socket.once("error", () => done(false));
     });
-  return Promise.all([probe("127.0.0.1"), probe("::1")]).then((results) => results.includes(true));
+  // A port can also be held by something that accepts no connection (the local end of a connection going out,
+  // on Linux): nothing answers there, yet Next could not listen on it. So try to listen, too.
+  const bindable = new Promise((resolve) => {
+    const server = net.createServer();
+    server.once("error", () => resolve(false));
+    server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
+  });
+  return Promise.all([probe("127.0.0.1"), probe("::1"), bindable]).then(([v4, v6, free]) => v4 || v6 || !free);
 }
 
 // Next only checks the address it binds to (127.0.0.1), so a server on the same port elsewhere
