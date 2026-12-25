@@ -37,6 +37,8 @@ browser saw (`npx playwright show-report`). To watch them run: `npx playwright t
 
 ## Ground rules
 
+- **Three principles decide what gets built**: local-first, simple, hardware-aware (see the roadmap in the README).
+  A feature that needs an account, a server of its own or a connection to work doesn't belong here.
 - **Privacy first.** No telemetry, no remote assets, no new outbound connections. A change that touches the network or
   the API must keep the guards in `proxy.ts` and extend the tests in `tests/e2e/suites/security.mjs`.
 - **Every API change comes with tests** in `tests/e2e`, against the fake Ollama (`tests/e2e/helpers/fake-ollama.mjs`)
