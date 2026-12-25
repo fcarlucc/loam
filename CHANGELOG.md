@@ -34,6 +34,8 @@ things work.
 
 - The launcher no longer picks a port it can't listen on (seen on Linux, where a port can be held by an outgoing
   connection that nothing answers on).
+- **Accessibility**: readable colours in the light theme, code blocks, tables and the usage chart reachable from the
+  keyboard, and a heading on every page.
 
 ## [0.1.0] - 2026-11-02
 
