@@ -21,6 +21,10 @@ enforced, and how to report a problem.
 - **Deleted means deleted.** Deleting a chat also wipes its text from the database files (SQLite `secure_delete`).
 - **Temporary chats leave no trace.** A temporary chat is never written to the database: the page holds it in memory
   and it is gone once you leave it. Its notifications don't quote it.
+- **Comparisons aren't kept.** Questions and answers of a comparison are saved only if you go on with one as a chat. Votes
+  of the blind one are kept only if you ask, as the two models, your choice and the date.
+- **A benchmark card is made in the page and uploaded nowhere.** It names your hardware only if you tick the box, and
+  never your user name, file paths or chats.
 
 The only outbound connections are to the engines you configured (Ollama, LM Studio, llama.cpp, MLX…), which must be
 on this machine (`localhost`, `127.0.0.1` or `[::1]`) unless you start the app with `ALLOW_REMOTE_ENGINES=1`, and

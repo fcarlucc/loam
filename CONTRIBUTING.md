@@ -4,8 +4,6 @@ Thanks for helping. Issues and pull requests are welcome: bugs, features from th
 
 ## Setup
 
-Requirements: macOS or Linux, Node.js `^22.16.0 || >=24.0.0`, and Ollama (the official app, Homebrew's
-
 Requirements: macOS or Linux, Node.js 24 or later, or 22 from 22.16 on, and Ollama (the official app, Homebrew's
 `brew install ollama`, or the Linux installer).
 
@@ -20,9 +18,9 @@ npm run dev:raw   # leaves Ollama alone
 ```bash
 npm run lint
 npm run typecheck
+npm run test:unit       # functions tested on their own: the benchmark's figures, how well a model fits, migrations, the launcher
 npm run test:api        # API tests against a fake Ollama, no model needed
 npm run test:lifecycle  # starting and stopping Ollama with the app (scripts/dev.mjs)
-npm run test:unit       # small pure functions (lib/math.ts, the launcher's choices, how well a model fits)
 npm run test:ui         # browser tests of the UI, same fake Ollama (Chromium: npx playwright install chromium, once)
 ```
 
@@ -32,9 +30,10 @@ when it is already running or isn't installed. `npm run test:e2e` runs the API a
 runs them on macOS and Ubuntu, where only the stand-in is there.
 
 The browser tests (`tests/ui`, [Playwright](https://playwright.dev)) start the app with a throwaway database and a
-fake Ollama, like the API tests, and click through the main flows: sending and stopping a reply, versions, branching,
-the chat list and search, chat settings, attachments, reasoning, math and diagrams, Ollama going offline, themes. The
-page is kept off the internet while they run. When a test fails, `playwright-report/` holds a trace of what the
+fake Ollama, like the API tests, and click through the main flows: the first run, sending and stopping a reply, versions,
+the chat list and search, Discover, both comparisons, the benchmark and its cards, an engine that dies, themes. They
+also check every screen with [axe](https://github.com/dequelabs/axe-core) for accessibility. The page is kept off the
+internet while they run. When a test fails, `playwright-report/` holds a trace of what the
 browser saw (`npx playwright show-report`). To watch them run: `npx playwright test --headed`, or `--ui`.
 
 ## The model catalog
@@ -51,7 +50,19 @@ The models Loam offers to download are in [`lib/catalog.json`](lib/catalog.json)
 A good catalog is short: a model earns its place by being the better choice for some computer or some use, and one that
 it replaces goes. The file ships with the app and is never fetched: a newer catalog comes with a newer release.
 
-### The npm package
+## Screenshots and the demo
+
+The pictures in the README come from the app itself: `npm run showcase -- <model> <another model>` starts a copy of
+the app on a throwaway data folder, has two small installed models answer, compare and run the benchmark, and writes
+`docs/screenshots/` and `docs/demo.gif`. Run it again when the interface changes, with nothing else busy on the computer:
+the speeds shown are the ones it measures. The top of `scripts/showcase.mjs` says what is staged, and how to
+rehearse without Ollama. The pictures don't say which computer they come from; look at each one before you commit it.
+
+The icon is drawn in `docs/brand/icon.svg` (and `icon-small.svg`, for 16 and 24 pixels). `npm run brand` makes
+every other picture from them: the app's icon and favicon, `logo.png`, the desktop icons in `docs/brand/desktop/`
+and the social preview. Change the drawings, never the pictures.
+
+## The npm package
 
 `npm run pack` builds the app and puts it together with the `loam` command as an npm package, in `dist/` (see
 `scripts/pack.mjs`). It publishes nothing. `npm run test:package` then installs that file into an empty folder with
