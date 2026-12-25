@@ -13,7 +13,8 @@ export const DIST_DIR = ".next-e2e";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Polls `check` until it returns something truthy (errors count as "not yet").
+// Polls `check` until it returns something truthy (errors count as "not yet"). `what` names it in the error: a
+// function is called only then, to say how things stood at the end.
 export async function waitFor(check, { timeout = 30_000, every = 100, what = "condition" } = {}) {
   const deadline = Date.now() + timeout;
   for (;;) {
@@ -22,7 +23,7 @@ export async function waitFor(check, { timeout = 30_000, every = 100, what = "co
       result = await check();
     } catch {}
     if (result) return result;
-    if (Date.now() > deadline) throw new Error(`Timed out after ${timeout} ms waiting for ${what}`);
+    if (Date.now() > deadline) throw new Error(`Timed out after ${timeout} ms waiting for ${typeof what === "function" ? what() : what}`);
     await sleep(every);
   }
 }
@@ -103,9 +104,11 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
     get url() {
       return `http://127.0.0.1:${port}`;
     },
-    // Waits until the API answers.
-    async ready(timeout = 60_000) {
+    // Waits until the API answers, `route` included. On a slow disk the dev server says it is ready before it has
+    // found every route, and answers 404 for the others until it has: a test about one route has to wait for it.
+    async ready(timeout = 60_000, route) {
       let fatal;
+      let last = "no answer";
       await waitFor(
         async () => {
           if (child.exitCode !== null) fatal = `dev.mjs exited with ${child.exitCode}`;
@@ -114,9 +117,15 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
           }
           if (fatal) return true;
           if (port === null) return false;
-          return (await fetch(`${app.url}/api/system`)).ok;
+          const system = await fetch(`${app.url}/api/system`);
+          last = `/api/system: ${system.status}`;
+          if (!system.ok) return false;
+          if (!route) return true;
+          const { status } = await fetch(`${app.url}${route}`);
+          last = `${route}: ${status}`;
+          return status !== 404;
         },
-        { timeout, what: `the app on port ${port}\n${app.output}` },
+        { timeout, what: () => `the app on port ${port} (last answer: ${last})\n${app.output}` },
       );
       if (fatal) throw new Error(`${fatal}\n${app.output}`);
       return app;
