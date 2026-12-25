@@ -24,6 +24,8 @@ things work.
 - **A guide for the first run**: how to get an engine, start it, and choose a first model that suits the computer.
 - **Discover models**: which models this computer can run, and which one suits what, with filters. A speed is shown
   only if it was measured here.
+- **Benchmark modes**: quick, standard and extended, with the median, the range of the runs and the time to first
+  token.
 
 ### Changed
 
