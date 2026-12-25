@@ -26,6 +26,7 @@ things work.
   only if it was measured here.
 - **Benchmark modes**: quick, standard and extended, with the median, the range of the runs and the time to first
   token.
+- **Benchmark cards**: share the results as a picture, JSON or Markdown, made on this computer and sent nowhere.
 
 ### Changed
 

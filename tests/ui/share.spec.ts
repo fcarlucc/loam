@@ -1,6 +1,7 @@
 // The share dialog: a card of the latest results as PNG, JSON or Markdown, made in the page and sent nowhere.
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import type { BenchmarkResult } from "@/lib/types";
 import { expect, test } from "./fixtures";
 import { openApp } from "./helpers";
 import { results } from "./share-samples";
@@ -121,4 +122,25 @@ test("the same model on two engines can be told apart, and the user's name for a
   const markdown = (await save(page, "Save Markdown")).content.toString();
   expect(markdown).toContain("OpenAI-compatible");
   expect(markdown).not.toContain("Private name");
+});
+
+test("a card of a benchmark that was really run here", async ({ page, api }) => {
+  await api.json("/api/benchmark", { method: "DELETE" });
+  await openApp(page);
+  await page.getByRole("button", { name: "Usage & benchmark" }).click();
+  await page.getByRole("tab", { name: /^Benchmark/ }).click();
+  await page.getByRole("checkbox", { name: "fake:latest" }).check();
+  await page.getByRole("radio", { name: /^Standard/ }).check();
+  await page.getByRole("button", { name: "Run benchmark" }).click();
+  await expect(page.getByRole("button", { name: "Share…" })).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Share…" }).click();
+  await expect(preview(page)).toHaveAttribute("alt", /fake:latest [\d.]+ tokens per second/);
+  await dialog(page).getByRole("checkbox", { name: /hardware/ }).check(); // the result brought it
+  const json = JSON.parse((await save(page, "Save JSON")).content.toString());
+  const [saved] = ((await api.json("/api/benchmark")).data as { results: BenchmarkResult[] }).results;
+  expect(json).toMatchObject({ protocol: 2 });
+  expect(json.models[0]).toMatchObject({ model: "fake:latest", mode: "standard", generation: { runs: 5 }, parameters: "1B", quantization: "Q4_0" });
+  expect(json.hardware.memoryBytes).toBe(saved.details!.hardware!.memoryBytes);
+  expect((await save(page, "Save PNG")).content.readUInt32BE(16)).toBe(2400);
+  await api.json("/api/benchmark", { method: "DELETE" });
 });
