@@ -136,6 +136,7 @@ export function AppShell() {
   });
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatsLoaded, setChatsLoaded] = useState(false);
+  const [chatsError, setChatsError] = useState<string | null>(null); // why the saved chats can't be read
   // `key` changes when another chat is opened, so Chat remounts with fresh state.
   // `id` alone changes when Chat saves the new conversation it is already showing.
   // `focus` is a message to scroll to and highlight once the chat is open (from search).
@@ -156,8 +157,9 @@ export function AppShell() {
   const refreshChats = useCallback(async () => {
     try {
       const res = await fetch("/api/chats", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) return setChatsError((await res.json().catch(() => null))?.error ?? "The server gave no reason.");
       setChats((await res.json()).chats);
+      setChatsError(null);
       setChatsLoaded(true);
     } catch {}
   }, []);
@@ -416,6 +418,7 @@ export function AppShell() {
       engines={engines}
       enginesLoaded={enginesLoaded}
       chats={chats}
+      chatsError={chatsError}
       activeId={view.id}
       onNewChat={() => open(null)}
       onSelect={open}

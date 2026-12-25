@@ -65,3 +65,12 @@ test("a download that fails says why, also when the engine dies halfway", async 
     await ollama.resume();
   }
 });
+
+test("a database that can't be opened: the page says why, not that there are no chats", async ({ page }) => {
+  const reason = "This database was written by a newer version of Loam (schema 9, this version knows up to 3). Update Loam to open it.";
+  await page.route("**/api/chats", (route) => route.fulfill({ status: 500, json: { error: reason } }));
+  await openApp(page);
+  const chats = page.getByRole("navigation", { name: "Saved chats" });
+  await expect(chats.getByRole("alert")).toContainText(reason);
+  await expect(chats).not.toContainText("No saved chats");
+});
