@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ChatSummary, EngineModels } from "@/lib/types";
-import { ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, PencilIcon, PlugIcon, PlusIcon, TrashIcon } from "./icons";
+import { ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PlugIcon, PlusIcon, TrashIcon } from "./icons";
 import { EngineStatus } from "./EngineStatus";
 import type { useOllamaStatus } from "./OllamaStatus";
 import { NotifyToggle } from "./NotifyToggle";
@@ -151,6 +151,7 @@ export function Sidebar({
   onOpenModels,
   onOpenEngines,
   onOpenResult,
+  onOpenDiscover,
   onOpenCompare,
   onOpenDashboard,
 }: {
@@ -166,6 +167,7 @@ export function Sidebar({
   onOpenModels: () => void;
   onOpenEngines: () => void;
   onOpenResult: (chatId: number, messageId: number | null) => void;
+  onOpenDiscover: () => void;
   onOpenCompare: () => void;
   onOpenDashboard: () => void;
 }) {
@@ -218,6 +220,13 @@ export function Sidebar({
         )}
       </nav>
 
+      <button
+        onClick={onOpenDiscover}
+        className="-mb-2 flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+      >
+        <DownloadIcon width={16} height={16} />
+        Discover models
+      </button>
       <button
         onClick={onOpenCompare}
         className="-mb-2 flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg"

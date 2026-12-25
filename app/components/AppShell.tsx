@@ -11,6 +11,7 @@ import { Chat, type ChatHandle } from "./Chat";
 import { type Command, CommandPalette, type PaletteMode, ShortcutsDialog } from "./CommandPalette";
 import { CompareView } from "./CompareView";
 import { type DashboardTab, DashboardView } from "./DashboardView";
+import { DiscoverView } from "./DiscoverView";
 import { EnginesDialog } from "./EnginesDialog";
 import { FirstRunGuide } from "./FirstRunGuide";
 import { InstallDialog } from "./InstallDialog";
@@ -66,6 +67,7 @@ function paletteItems({
     ...(chat?.canCompact ? [{ id: "compact", group: "Actions", label: "Compact chat", keywords: "summarize context free shorten" }] : []),
     ...(chat ? [{ id: "settings", group: "Actions", label: "Chat settings", keywords: "system prompt temperature context reasoning" }] : []),
     { id: "composer", group: "Actions", label: "Focus the message box", keys: keysOf("focusComposer"), keywords: "write type" },
+    { id: "discover", group: "Go to", label: "Discover models", keywords: "download find catalog recommended fit memory" },
     { id: "compare", group: "Go to", label: "Compare models", keywords: "side by side" },
     { id: "dashboard", group: "Go to", label: "Usage & benchmark", keywords: "stats speed dashboard" },
     { id: "benchmark", group: "Go to", label: "Run a benchmark", keywords: "measure speed tokens per second fast" },
@@ -117,7 +119,7 @@ export function AppShell() {
   const [modelsOpen, setModelsOpen] = useState(false);
   const [enginesOpen, setEnginesOpen] = useState(false);
   // What the main area shows besides a chat.
-  const [screen, setScreen] = useState<"chat" | "compare" | "dashboard">("chat");
+  const [screen, setScreen] = useState<"chat" | "discover" | "compare" | "dashboard">("chat");
   // The dashboard's tab is kept here, so that it is found as it was left, and a command can open one directly.
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("overview");
   // Lives here, not in Chat, so the settings sidebar stays open when another chat is opened.
@@ -371,6 +373,7 @@ export function AppShell() {
       settings: () => chatRef.current?.toggleSettings(),
       compact: () => chatRef.current?.compact(),
       composer: focusComposer,
+      discover: () => setScreen("discover"),
       compare: () => setScreen("compare"),
       dashboard: () => setScreen("dashboard"),
       benchmark: () => {
@@ -409,6 +412,10 @@ export function AppShell() {
       onDelete={remove}
       onRename={rename}
       onOpenResult={(id, messageId) => void openResult(id, messageId)}
+      onOpenDiscover={() => {
+        setMobileOpen(false);
+        setScreen("discover");
+      }}
       onOpenCompare={() => {
         setMobileOpen(false);
         setScreen("compare");
@@ -449,6 +456,17 @@ export function AppShell() {
             onClose={() => setScreen("chat")}
             onOpenSidebar={() => setMobileOpen(true)}
           />
+        ) : screen === "discover" ? (
+          <DiscoverView
+            engines={engines}
+            onChoose={(next) => {
+              choose(next);
+              open(null);
+            }}
+            onInstalled={(engineId, name) => void installed(engineId, name)}
+            onClose={() => setScreen("chat")}
+            onOpenSidebar={() => setMobileOpen(true)}
+          />
         ) : screen === "compare" ? (
           <CompareView engines={engines} defaultChoice={choice} onClose={() => setScreen("chat")} onOpenSidebar={() => setMobileOpen(true)} />
         ) : (
@@ -477,6 +495,7 @@ export function AppShell() {
                     power={ollama}
                     onDownload={(engine, model) => setFirstDownload({ engine, model })}
                     onOpenEngines={() => setEnginesOpen(true)}
+                    onDiscover={() => setScreen("discover")}
                   />
                 )
               }

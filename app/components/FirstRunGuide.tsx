@@ -24,11 +24,13 @@ export function FirstRunGuide({
   power,
   onDownload,
   onOpenEngines,
+  onDiscover,
 }: {
   step: FirstRun;
   power: ReturnType<typeof useOllamaStatus>;
   onDownload: (engine: string, model: CatalogModel) => void;
   onOpenEngines: () => void;
+  onDiscover: () => void;
 }) {
   const system = useSystemInfo();
   const memory = system ? memoryFor(system) : null;
@@ -126,7 +128,9 @@ export function FirstRunGuide({
             ))}
           </div>
         )}
-        <p className="text-sm text-muted">More models are in the picker under the message box.</p>
+        <button onClick={onDiscover} className="self-center text-sm text-muted underline-offset-4 hover:text-fg hover:underline">
+          See all the models for this {machineName(system)}
+        </button>
       </>
     );
   } else {

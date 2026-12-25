@@ -93,6 +93,11 @@ test("3. an engine with no models: from one choice and one click to the first re
   await expect(guide(page).getByRole("button", { name: /^Quick start Qwen 3\.5 2B/ })).toBeVisible();
   await expect(guide(page).getByRole("button", { name: /^Best for this computer/ })).toContainText("Runs well here (an estimate)");
 
+  // The whole list is a click away, and so is the way back.
+  await guide(page).getByRole("button", { name: "See all the models for this Mac" }).click();
+  await expect(page.getByRole("heading", { name: "Models for this Mac" })).toBeVisible();
+  await page.getByRole("button", { name: "Close discover models" }).click();
+
   await guide(page).getByRole("button", { name: /^Quick start/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Download" }).click();
 
