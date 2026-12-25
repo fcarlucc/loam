@@ -121,9 +121,9 @@ export type SearchHit = {
 
 // A graphics card with memory of its own (several cards count as one, their memory added up).
 export type GpuInfo = { name: string | null; memoryBytes: number };
-// `platform` is Node's process.platform: "darwin" on a Mac, "linux", "win32". `gpu` is null on a Mac, whose
-// chip shares its memory with the GPU, and where no graphics card was found.
-export type SystemInfo = { chip: string | null; memoryBytes: number; platform: string; gpu: GpuInfo | null };
+// `platform` is Node's process.platform ("darwin" on a Mac, "linux", "win32") and `arch` its process.arch
+// ("arm64" on Apple silicon, "x64" on an Intel Mac). `gpu` is null on a Mac, and where no graphics card was found.
+export type SystemInfo = { chip: string | null; memoryBytes: number; platform: string; arch: string; gpu: GpuInfo | null };
 
 export type Usage = {
   totals: { chats: number; sent: number; replies: number; tokens: number; generatingMs: number };

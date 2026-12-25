@@ -11,19 +11,29 @@ const GB = 1024 ** 3;
 const fits = (memory, sizes) => sizes.map((size) => fitFor(size, memory));
 
 test("a Mac keeps its rule: three quarters of the memory can hold a model", () => {
-  const mac = memoryFor({ chip: "Apple M2 Pro", memoryBytes: 32 * GB, platform: "darwin", gpu: null });
+  const mac = memoryFor({ chip: "Apple M2 Pro", memoryBytes: 32 * GB, platform: "darwin", arch: "arm64", gpu: null });
   assert.deepEqual(mac, { kind: "unified", ramGb: 32 });
   assert.equal(modelBudgetGb(mac), 24);
   assert.deepEqual(fits(mac, [4.9, 17.7, 20, 43]), ["good", "good", "tight", "too-big"]);
 });
 
+test("an Intel Mac runs models on the processor, whatever its graphics card", () => {
+  const intel = memoryFor({ chip: "Intel Core i9", memoryBytes: 32 * GB, platform: "darwin", arch: "x64", gpu: null });
+  assert.deepEqual(intel, { kind: "cpu", ramGb: 32, intelMac: true });
+  // 19.2 GB of the memory can go to a model; only small ones are said to run well
+  assert.deepEqual(fits(intel, [2.0, 4.9, 17.7, 20]), ["good", "slow", "slow", "too-big"]);
+  assert.match(fitDetail("slow", intel), /on an Intel Mac it runs on the processor/);
+});
+
 test("a graphics card on a Mac is not asked about", () => {
-  const mac = memoryFor({ chip: null, memoryBytes: 16 * GB, platform: "darwin", gpu: { name: "Radeon Pro", memoryBytes: 8 * GB } });
+  const mac = memoryFor({ chip: null, memoryBytes: 16 * GB, platform: "darwin", arch: "arm64", gpu: { name: "Radeon Pro", memoryBytes: 8 * GB } });
   assert.equal(mac.kind, "unified");
+  const intel = memoryFor({ chip: null, memoryBytes: 16 * GB, platform: "darwin", arch: "x64", gpu: { name: "Radeon Pro", memoryBytes: 8 * GB } });
+  assert.equal(intel.kind, "cpu");
 });
 
 test("with a graphics card, its memory decides: fits, nearly fills it, spills into the processor, too big", () => {
-  const pc = memoryFor({ chip: "Ryzen 7", memoryBytes: 32 * GB, platform: "linux", gpu: { name: "GeForce RTX 4070", memoryBytes: 12 * GB } });
+  const pc = memoryFor({ chip: "Ryzen 7", memoryBytes: 32 * GB, platform: "linux", arch: "x64", gpu: { name: "GeForce RTX 4070", memoryBytes: 12 * GB } });
   assert.equal(pc.kind, "gpu");
   assert.equal(modelBudgetGb(pc), 12);
   // needs: 6.4, 10.5, 12 (10.5 + 1.5), 21.5, 44.5 GB against 12 GB on the card and 19.2 GB of RAM beside it
@@ -33,13 +43,13 @@ test("with a graphics card, its memory decides: fits, nearly fills it, spills in
 });
 
 test("more memory in the computer doesn't make a model fit the card", () => {
-  const small = memoryFor({ chip: null, memoryBytes: 64 * GB, platform: "win32", gpu: { name: null, memoryBytes: 8 * GB } });
+  const small = memoryFor({ chip: null, memoryBytes: 64 * GB, platform: "win32", arch: "x64", gpu: { name: null, memoryBytes: 8 * GB } });
   assert.equal(fitFor(9.0, small), "slow");
   assert.equal(fitFor(4.9, small), "good");
 });
 
 test("without a graphics card only small models run well", () => {
-  const pc = memoryFor({ chip: "Core i5", memoryBytes: 16 * GB, platform: "linux", gpu: null });
+  const pc = memoryFor({ chip: "Core i5", memoryBytes: 16 * GB, platform: "linux", arch: "x64", gpu: null });
   assert.deepEqual(pc, { kind: "cpu", ramGb: 16 });
   // 9.6 GB of the memory can go to a model
   assert.deepEqual(fits(pc, [2.0, 4.9, 9.0]), ["good", "slow", "too-big"]);

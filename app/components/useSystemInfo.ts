@@ -34,6 +34,6 @@ export const machineName = (info: SystemInfo | null) => (info?.platform === "dar
 export function describeSystem(info: SystemInfo, memory: ModelMemory) {
   const parts = [info.chip, `${memory.ramGb} GB of memory`];
   if (memory.kind === "gpu") parts.push(`${info.gpu?.name ?? "graphics card"} with ${Math.round(memory.gpuGb)} GB`);
-  if (memory.kind === "cpu") parts.push("no graphics card found");
+  if (memory.kind === "cpu") parts.push(memory.intelMac ? "no graphics acceleration on Intel Macs" : "no graphics card found");
   return parts.filter(Boolean).join(", ");
 }

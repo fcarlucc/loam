@@ -19,15 +19,20 @@ export const CATALOG: CatalogModel[] = [
 ];
 
 // Where a model's weights can live on this computer, which decides how well it runs:
-//   unified  a Mac: the chip shares its memory with the GPU, and macOS lets the GPU use roughly 75% of it;
+//   unified  a Mac with Apple silicon: the chip shares its memory with the GPU, and macOS lets the GPU use
+//            roughly 75% of it;
 //   gpu      a graphics card with memory of its own: what fits there runs well, the rest runs on the processor;
-//   cpu      no graphics card found: the model runs on the processor, from the computer's memory.
-export type ModelMemory = { kind: "unified"; ramGb: number } | { kind: "gpu"; ramGb: number; gpuGb: number } | { kind: "cpu"; ramGb: number };
+//   cpu      the model runs on the processor, from the computer's memory: no graphics card was found, or this is
+//            an Intel Mac, where Ollama doesn't use the graphics card ("x86 (CPU only)" in its requirements).
+export type ModelMemory =
+  | { kind: "unified"; ramGb: number }
+  | { kind: "gpu"; ramGb: number; gpuGb: number }
+  | { kind: "cpu"; ramGb: number; intelMac?: boolean };
 
 const toGb = (bytes: number) => bytes / 1024 ** 3;
 export function memoryFor(system: SystemInfo): ModelMemory {
   const ramGb = Math.round(toGb(system.memoryBytes));
-  if (system.platform === "darwin") return { kind: "unified", ramGb };
+  if (system.platform === "darwin") return system.arch === "x64" ? { kind: "cpu", ramGb, intelMac: true } : { kind: "unified", ramGb };
   return system.gpu ? { kind: "gpu", ramGb, gpuGb: toGb(system.gpu.memoryBytes) } : { kind: "cpu", ramGb };
 }
 
@@ -41,7 +46,9 @@ export const modelBudgetGb = (memory: ModelMemory) =>
 // On the processor alone, only a small model answers at a pleasant speed.
 const SMALL_GB = 2.5;
 
-// Will a model of this download size run on this computer? An estimate.
+// Will a model of this download size run on this computer? An estimate from sizes alone: nothing is measured,
+// and the thresholds are rules of thumb. "Runs slowly" and "runs well" say what to expect, not how many tokens
+// a second (the benchmark measures that).
 export type Fit = "good" | "tight" | "slow" | "too-big";
 export function fitFor(sizeGb: number, memory: ModelMemory): Fit {
   const need = neededGb(sizeGb);
@@ -66,8 +73,9 @@ export function fitDetail(fit: Fit, memory: ModelMemory): string {
       ? "it should run, but it nearly fills the graphics card's memory."
       : "it should run, but slowly if other apps use a lot of memory.";
   }
-  return memory.kind === "gpu"
-    ? "it doesn't fit in the graphics card's memory, so part of it runs on the processor: expect it to be slow."
+  if (memory.kind === "gpu") return "it doesn't fit in the graphics card's memory, so part of it runs on the processor: expect it to be slow.";
+  return memory.kind === "cpu" && memory.intelMac
+    ? "on an Intel Mac it runs on the processor: expect it to be slow."
     : "without a graphics card it runs on the processor: expect it to be slow.";
 }
 

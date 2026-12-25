@@ -74,6 +74,7 @@ export function settingsSuite(env) {
       const { status, data } = await env.api.json("/api/system");
       assert.equal(status, 200);
       assert.equal(data.platform, process.platform);
+      assert.equal(data.arch, process.arch);
       // Whether there is a card depends on the machine; a Mac never reports one (its memory is shared).
       assert.ok(data.gpu === null || (data.gpu.memoryBytes >= 2 * 1024 ** 3 && (data.gpu.name === null || typeof data.gpu.name === "string")));
       if (process.platform === "darwin") assert.equal(data.gpu, null);

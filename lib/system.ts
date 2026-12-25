@@ -5,7 +5,8 @@ import { join } from "node:path";
 import type { GpuInfo, SystemInfo } from "./types";
 
 // What this computer has to run models with: chip, memory, and a graphics card with memory of its own if there
-// is one. A Mac has none: its chip shares the memory with the GPU (see memoryFor in lib/catalog.ts).
+// is one. A Mac is never asked: Apple silicon shares its memory with the GPU, and on an Intel Mac the engines
+// don't use the graphics card at all (see memoryFor in lib/catalog.ts).
 
 const MIB = 1024 ** 2;
 // Below this a "card" is the processor's own graphics borrowing some RAM: no place for a model.
@@ -70,7 +71,7 @@ export function systemInfo(): Promise<SystemInfo> {
   cached ??= (async () => {
     // Where the system doesn't name the chip (Linux on ARM), Node says "unknown".
     const chip = os.cpus()[0]?.model?.trim();
-    return { chip: chip && chip !== "unknown" ? chip : null, memoryBytes: os.totalmem(), platform: process.platform, gpu: await findGpu() };
+    return { chip: chip && chip !== "unknown" ? chip : null, memoryBytes: os.totalmem(), platform: process.platform, arch: process.arch, gpu: await findGpu() };
   })();
   return cached;
 }

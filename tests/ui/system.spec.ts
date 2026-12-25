@@ -10,7 +10,7 @@ const systems = [
 
 for (const { platform, name, mlx } of systems) {
   test(`on ${platform} the app speaks of "this ${name}"${mlx ? " and offers MLX" : ", and MLX isn't offered"}`, async ({ page }) => {
-    await page.route("**/api/system", (route) => route.fulfill({ json: { chip: "Test chip", memoryBytes: 32 * 1024 ** 3, platform, gpu: null } }));
+    await page.route("**/api/system", (route) => route.fulfill({ json: { chip: "Test chip", memoryBytes: 32 * 1024 ** 3, platform, arch: platform === "darwin" ? "arm64" : "x64", gpu: null } }));
     await openApp(page);
 
     await modelPicker(page).click();
@@ -29,7 +29,7 @@ const download = (page: Page, label: string) => page.getByRole("button", { name:
 
 test("with a graphics card, models are judged against its memory", async ({ page }) => {
   const gpu = { name: "GeForce RTX 4070", memoryBytes: 12 * 1024 ** 3 };
-  await page.route("**/api/system", (route) => route.fulfill({ json: { chip: "Test chip", memoryBytes: 32 * 1024 ** 3, platform: "linux", gpu } }));
+  await page.route("**/api/system", (route) => route.fulfill({ json: { chip: "Test chip", memoryBytes: 32 * 1024 ** 3, platform: "linux", arch: "x64", gpu } }));
   await openApp(page);
   await modelPicker(page).click();
   await expect(page.getByText("For this computer: Test chip, 32 GB of memory, GeForce RTX 4070 with 12 GB", { exact: true })).toBeVisible();
@@ -42,11 +42,20 @@ test("with a graphics card, models are judged against its memory", async ({ page
 });
 
 test("without a graphics card, only small models are said to run well", async ({ page }) => {
-  await page.route("**/api/system", (route) => route.fulfill({ json: { chip: null, memoryBytes: 16 * 1024 ** 3, platform: "linux", gpu: null } }));
+  await page.route("**/api/system", (route) => route.fulfill({ json: { chip: null, memoryBytes: 16 * 1024 ** 3, platform: "linux", arch: "x64", gpu: null } }));
   await openApp(page);
   await modelPicker(page).click();
   await expect(page.getByText("For this computer: 16 GB of memory, no graphics card found", { exact: true })).toBeVisible();
   await expect(download(page, "Llama 3.2 3B")).toContainText("Runs well");
   await expect(download(page, "Llama 3.1 8B")).toContainText("Runs slowly");
   await expect(download(page, "Qwen 2.5 14B")).toContainText("Too big");
+});
+
+test("an Intel Mac is told its models run on the processor", async ({ page }) => {
+  await page.route("**/api/system", (route) => route.fulfill({ json: { chip: "Intel Core i9", memoryBytes: 32 * 1024 ** 3, platform: "darwin", arch: "x64", gpu: null } }));
+  await openApp(page);
+  await modelPicker(page).click();
+  await expect(page.getByText("For this Mac: Intel Core i9, 32 GB of memory, no graphics acceleration on Intel Macs", { exact: true })).toBeVisible();
+  await expect(download(page, "Llama 3.2 3B")).toContainText("Runs well");
+  await expect(download(page, "Llama 3.1 8B")).toContainText("Runs slowly");
 });
