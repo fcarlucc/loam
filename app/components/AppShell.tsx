@@ -5,6 +5,7 @@ import { BUILTIN_OLLAMA_ID } from "@/lib/engines/presets";
 import { firstRun } from "@/lib/first-run";
 import { isMac, keysOf, matches, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 import { getPref, setPref, type ThemePref } from "@/lib/theme";
+import type { CatalogModel } from "@/lib/catalog";
 import type { ChatSettings, ChatSummary, EngineModels, ModelChoice, ModelInfo } from "@/lib/types";
 import { Chat, type ChatHandle } from "./Chat";
 import { type Command, CommandPalette, type PaletteMode, ShortcutsDialog } from "./CommandPalette";
@@ -12,6 +13,7 @@ import { CompareView } from "./CompareView";
 import { type DashboardTab, DashboardView } from "./DashboardView";
 import { EnginesDialog } from "./EnginesDialog";
 import { FirstRunGuide } from "./FirstRunGuide";
+import { InstallDialog } from "./InstallDialog";
 import { ModelsDialog } from "./ModelsDialog";
 import { useOllamaStatus } from "./OllamaStatus";
 import { Sidebar } from "./Sidebar";
@@ -237,6 +239,9 @@ export function AppShell() {
   };
 
   // Someone with no chats and no model to chat with is helped to the first conversation, where the empty chat is.
+  // The download chosen in the guide. It is kept here and not in the guide, which follows the engines and may go
+  // or change while it runs: an engine too busy to answer for a moment must not end it.
+  const [firstDownload, setFirstDownload] = useState<{ engine: string; model: CatalogModel } | null>(null);
   const guide = firstRun({
     engines: enginesLoaded && system ? engines : null,
     chats: chatsLoaded ? chats.length : null,
@@ -470,7 +475,7 @@ export function AppShell() {
                   <FirstRunGuide
                     step={guide}
                     power={ollama}
-                    onInstalled={(engineId, name) => void installed(engineId, name).then(() => setTimeout(() => chatRef.current?.focusComposer(), 0))}
+                    onDownload={(engine, model) => setFirstDownload({ engine, model })}
                     onOpenEngines={() => setEnginesOpen(true)}
                   />
                 )
@@ -493,6 +498,15 @@ export function AppShell() {
 
       {modelsOpen && managed && (
         <ModelsDialog engine={managed} onClose={() => setModelsOpen(false)} onModelsChanged={() => void refreshEngines()} />
+      )}
+      {firstDownload && (
+        <InstallDialog
+          engine={firstDownload.engine}
+          initialName={firstDownload.model.name}
+          sizeGb={firstDownload.model.sizeGb}
+          onClose={() => setFirstDownload(null)}
+          onInstalled={(name) => void installed(firstDownload.engine, name).then(() => setTimeout(() => chatRef.current?.focusComposer(), 0))}
+        />
       )}
       {enginesOpen && <EnginesDialog engines={engines} onClose={() => setEnginesOpen(false)} onChanged={() => void refreshEngines()} />}
       {palette && (

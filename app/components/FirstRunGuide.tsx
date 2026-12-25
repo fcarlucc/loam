@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { type CatalogModel, FIT_LABEL, fitFor, memoryFor } from "@/lib/catalog";
 import { type FirstRun, starterModels } from "@/lib/first-run";
 import { CopyButton } from "./CopyButton";
-import { InstallDialog } from "./InstallDialog";
 import type { useOllamaStatus } from "./OllamaStatus";
 import { describeSystem, machineName, useSystemInfo } from "./useSystemInfo";
 
@@ -24,17 +22,16 @@ const primary = "rounded-xl bg-accent-grad px-4 py-2.5 text-sm font-medium text-
 export function FirstRunGuide({
   step,
   power,
-  onInstalled,
+  onDownload,
   onOpenEngines,
 }: {
   step: FirstRun;
   power: ReturnType<typeof useOllamaStatus>;
-  onInstalled: (engine: string, model: string) => void;
+  onDownload: (engine: string, model: CatalogModel) => void;
   onOpenEngines: () => void;
 }) {
   const system = useSystemInfo();
   const memory = system ? memoryFor(system) : null;
-  const [downloading, setDownloading] = useState<CatalogModel | null>(null);
   const mac = system?.platform === "darwin";
 
   const otherEngine = (
@@ -105,7 +102,7 @@ export function FirstRunGuide({
     body = (
       <>
         <p className="text-muted">
-          {step.engine.name} is running and has no model yet. {system && memory && `For this ${machineName(system)}: ${describeSystem(system, memory)}.`}
+          {step.engine.name} is running and has no model to chat with yet. {system && memory && `For this ${machineName(system)}: ${describeSystem(system, memory)}.`}
         </p>
         {starters && memory && (
           <div className={`grid gap-3 ${starters.best ? "sm:grid-cols-2" : ""}`}>
@@ -117,7 +114,7 @@ export function FirstRunGuide({
             ).map(({ model, heading }) => (
               <button
                 key={model.name}
-                onClick={() => setDownloading(model)}
+                onClick={() => onDownload(step.engine.id, model)}
                 className="flex flex-col gap-1 rounded-xl border border-border surface-glossy px-4 py-3 text-left transition-colors hover:border-accent"
               >
                 <span className="text-xs text-muted">{heading}</span>
@@ -146,15 +143,6 @@ export function FirstRunGuide({
     <section aria-label="Getting started" className="mx-auto flex min-h-full max-w-xl flex-col justify-center gap-4 px-4 py-8 text-center">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {body}
-      {downloading && step.state === "no-models" && (
-        <InstallDialog
-          engine={step.engine.id}
-          initialName={downloading.name}
-          sizeGb={downloading.sizeGb}
-          onClose={() => setDownloading(null)}
-          onInstalled={(name) => onInstalled(step.engine.id, name)}
-        />
-      )}
     </section>
   );
 }

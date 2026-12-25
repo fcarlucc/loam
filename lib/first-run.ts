@@ -11,11 +11,14 @@ export type FirstRun =
   | { state: "stopped"; engine: EngineModels | undefined; canStart: boolean }
   | { state: "no-models"; engine: EngineModels; canDownload: boolean };
 
+// A model that only makes embeddings can't chat: with nothing else installed, there is still no model.
+const canChat = (model: string) => !/embed/i.test(model);
+
 // `engines` and `chats` (how many are saved) are null until they are known: nothing is said before that, or a
 // guide would flash by at every start. `ollamaMissing` is true only when the launcher knows it, never a guess.
 export function firstRun({ engines, chats, ollamaMissing }: { engines: EngineModels[] | null; chats: number | null; ollamaMissing: boolean }): FirstRun | null {
   if (!engines || chats === null || chats > 0) return null;
-  if (engines.some((e) => e.models.length > 0)) return null;
+  if (engines.some((e) => e.models.some(canChat))) return null;
   const online = engines.filter((e) => e.online);
   if (online.length > 0) {
     const engine = online.find((e) => e.supports.pull) ?? online[0];
@@ -42,12 +45,12 @@ export function starterModels(memory: ModelMemory, catalog: CatalogModel[] = CAT
 
 // The model a new user starts with, when several are there and none was chosen before: the largest that should
 // run well on this computer; if none does, the smallest. A model whose size its engine doesn't tell comes after
-// those that are known, and one that only makes embeddings can't chat.
+// those that are known. Null when none can chat.
 export type SizedModel = ModelChoice & { bytes?: number | null };
 export function suggestModel(models: SizedModel[], memory: ModelMemory): ModelChoice | null {
-  const chat = models.filter((m) => !/embed/i.test(m.model));
+  const chat = models.filter((m) => canChat(m.model));
   const known = chat.filter((m) => m.bytes).sort((a, b) => a.bytes! - b.bytes!);
   const good = known.filter((m) => fitFor(m.bytes! / 1e9, memory) === "good");
-  const pick = good.at(-1) ?? known[0] ?? chat[0] ?? models[0];
+  const pick = good.at(-1) ?? known[0] ?? chat[0];
   return pick ? { engine: pick.engine, model: pick.model } : null;
 }

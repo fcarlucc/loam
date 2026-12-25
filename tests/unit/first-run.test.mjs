@@ -77,6 +77,11 @@ describe("the model selected when none was used before", () => {
     assert.equal(pick([m("a", null), m("b", null)], mac(16)), "a");
     assert.equal(suggestModel([], mac(16)), null);
   });
+  it("is none, and the guide still shows, when what is there can't chat", () => {
+    assert.equal(suggestModel([m("nomic-embed-text:latest", 0.3)], mac(16)), null);
+    assert.equal(run([ollama({ models: ["nomic-embed-text:latest"] })]).state, "no-models");
+    assert.equal(run([ollama({ models: ["nomic-embed-text:latest", "gemma2:2b"] })]), null);
+  });
 });
 
 it("Ollama counts as missing only when there is no way it is on this computer", () => {

@@ -103,6 +103,31 @@ test("3. an engine with no models: from one choice and one click to the first re
   await ask(page, unique("first"));
 });
 
+test("3b. an engine too busy to answer for a moment doesn't end the first download", async ({ page, ollama }) => {
+  ollama.forgetModels();
+  const state = await engines(page, (list) => list);
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  await page.route("**/api/ollama/pull", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await guide(page).getByRole("button", { name: /^Quick start/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Download" }).click();
+  await expect(dialog.getByRole("progressbar")).toBeVisible();
+
+  state.change = offline(true);
+  // The page behind has noticed (the dialog hides it from assistive technology, hence the plain selector).
+  await expect(page.locator('section[aria-label="Getting started"]')).not.toContainText("Choose your first model", { timeout: 15_000 });
+  await expect(dialog.getByRole("progressbar")).toBeVisible();
+  state.change = null;
+  finish();
+  await expect(dialog).toHaveCount(0);
+  await expect(modelPicker(page)).toContainText("llama3.2:3b", { timeout: 15_000 });
+});
+
 test("4. models are there: straight to a new chat, with the largest that runs well selected", async ({ page }) => {
   // The real computer's memory decides on the server, so only what holds everywhere is checked here: the rule
   // itself has its unit tests (tests/unit/first-run.test.mjs).
