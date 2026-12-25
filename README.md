@@ -139,15 +139,22 @@ SQLite keeps recent changes in `ollama-wrap.db-wal` next to the database, so the
 
 ## Roadmap
 
-- **v0.2 · Easy install**: Linux next to macOS; works with any Ollama install; one-command install; data in the
-  system's own folder for app data (`~/Library/Application Support/Loam`, `~/.local/share/loam`)
-- **v0.3 · Tools and projects**: MCP tools with an approval step before anything runs; projects that group chats with
-  shared instructions and files; Windows
-- **v0.4 · Desktop app**: a desktop app with a global shortcut, keeping every feature and the UI, on macOS first
-- **Later**: chat with your documents (local, with cited sources), PDF attachments, prompt library, export and import,
-  local voice input
+Loam aims to be the place to discover, compare and use the AI models that run on your own computer. Three
+principles decide what gets built:
 
-Progress is tracked in the [issues](https://github.com/fcarlucc/loam/issues).
+- **Local-first**: your data stays with you, and everything works offline
+- **Simple**: installed in a minute, with no infrastructure to run
+- **Hardware-aware**: it knows your computer, and helps you pick and run the models that suit it
+
+| Release | Focus |
+| --- | --- |
+| [v0.2 · Easy to adopt](https://github.com/fcarlucc/loam/milestone/1) | Linux next to macOS; any Ollama install; data in the system's folder for app data; one-command install; a first run that leads to the first conversation |
+| [v0.3 · Discover, compare, benchmark](https://github.com/fcarlucc/loam/milestone/2) | Model discovery for your hardware; a blind arena to vote between two hidden models; benchmarks that can be repeated and shared |
+| [v0.4 · Desktop, Windows and distribution](https://github.com/fcarlucc/loam/milestone/3) | A desktop app with a global shortcut; Windows; a download for each system |
+| [Later](https://github.com/fcarlucc/loam/milestone/4) | MCP tools with an approval step; projects; chat with your documents; PDF attachments; artifacts; prompt library; export and import; local voice input |
+
+Progress is tracked in the [issues](https://github.com/fcarlucc/loam/issues). Windows may move earlier if people
+ask for it.
 
 ## Contributing
 
