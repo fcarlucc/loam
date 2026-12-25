@@ -11,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://fcarlucc.github.io/loam/">Website</a> ·
   <a href="#getting-started"><strong>Install</strong></a> ·
   <a href="#what-you-get">What you get</a> ·
   <a href="#privacy-checked-by-tests">Privacy</a> ·

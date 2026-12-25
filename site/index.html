@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page keeps the app's promise: nothing is loaded from anywhere else, and the browser enforces it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Loam: your private AI workspace</title>
+<meta name="description" content="Discover, compare and chat with AI models running on your own computer. For macOS and Linux, free and open source.">
+<meta name="theme-color" content="#101011" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101011" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Loam: your private AI workspace">
+<meta property="og:description" content="Discover, compare and chat with AI models running on your own computer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fcarlucc.github.io/loam/">
+<meta property="og:image" content="https://fcarlucc.github.io/loam/img/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top wrap">
+  <a class="brand" href="#top"><img src="img/icon.png" alt="" width="36" height="36">Loam</a>
+  <nav aria-label="Page">
+    <a href="#blind">Blind Arena</a>
+    <a href="#features">Features</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#install">Install</a>
+    <a class="button quiet" href="https://github.com/fcarlucc/loam">GitHub ↗</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <canvas id="terrain" aria-hidden="true"></canvas>
+    <div class="wrap">
+      <p class="eyebrow">Open source · macOS &amp; Linux</p>
+      <h1>Your AI. <em>Your machine.</em></h1>
+      <p class="lead">Chat with local models, compare answers side by side and benchmark your hardware. All in one private workspace.</p>
+      <div class="actions">
+        <a class="button" href="#install">Get Loam <span aria-hidden="true">↓</span></a>
+        <a class="button quiet" href="#blind"><span aria-hidden="true">◫</span> Try Blind Arena</a>
+      </div>
+      <figure class="screen">
+        <nav aria-label="Product previews">
+          <a href="img/compare-dark.webp" aria-current="true" data-alt="Two models explain recursion side by side">Compare</a>
+          <a href="img/chat-dark.webp" data-alt="Chat with a local model about a daily schedule">Chat</a>
+          <a href="img/discover-dark.webp" data-alt="Available models and their memory estimates">Discover</a>
+          <a href="img/benchmark-dark.webp" data-alt="Benchmark results for two small language models">Benchmark</a>
+          <a href="img/demo.gif" data-alt="Recorded walkthrough with waiting times cut"><span aria-hidden="true">▶</span> Demo</a>
+        </nav>
+        <a id="zoom" href="img/compare-dark.webp" target="_blank" rel="noopener" aria-label="Open full-size preview in a new tab">
+          <img src="img/compare-dark.webp" width="1800" height="1125" alt="Two models explain recursion side by side">
+        </a>
+      </figure>
+      <div class="engines"><span>Works with</span> Ollama <b>LM Studio</b> llama.cpp <b>MLX</b></div>
+    </div>
+  </section>
+
+  <section class="wrap blind" id="blind">
+    <div class="intro">
+      <p class="eyebrow">Blind Arena</p>
+        <h2>Which answer would you pick?</h2>
+      <p>Try Blind Arena with two real answers from Loam. Vote to reveal the models and their speeds. Your choice stays in this tab.</p>
+    </div>
+    <div class="round" id="round">
+      <p class="asked">Why is the sky blue? Answer in two short sentences.</p>
+      <div class="answers">
+        <article data-model="llama3.2:3b" data-stats="51.7 tok/s · 75 tokens">
+          <h3><span class="side">A</span> <span class="name"></span></h3>
+          <p>The sky appears blue because of a phenomenon called Rayleigh scattering, where shorter wavelengths of light (such as blue and violet) scatter more than longer wavelengths (like red and orange) when they pass through the Earth's atmosphere. This scattering effect gives the sky its blue color, although it can also appear different at sunrise and sunset due to the presence of more red light.</p>
+          <p class="stats"></p>
+        </article>
+        <article data-model="qwen3.5:2b" data-stats="28.8 tok/s · 2584 tokens · thought for 1 min 29 s">
+          <h3><span class="side">B</span> <span class="name"></span></h3>
+          <p>Sunlight travels through Earth's atmosphere where shorter wavelengths like blue scatter more easily than longer ones due to gas molecules. This phenomenon is known as Rayleigh scattering, which explains why our eyes detect the scattered blue light most prominently when looking up at the sky.</p>
+          <p class="stats"></p>
+        </article>
+      </div>
+      <div class="vote" id="vote" role="group" aria-label="Which answer is better?" hidden>
+        <p>Which answer is better?</p>
+        <div>
+          <button type="button" data-vote="0">A is better</button>
+          <button type="button" data-vote="1">B is better</button>
+          <button type="button" data-vote="tie">It's a tie</button>
+          <button type="button" data-vote="bad">Neither is good</button>
+        </div>
+      </div>
+      <p class="verdict" id="verdict" role="status"></p>
+      <noscript><p class="verdict">A is llama3.2:3b, B is qwen3.5:2b.</p></noscript>
+    </div>
+  </section>
+
+  <section class="wrap shows" id="features">
+    <div class="show">
+      <div>
+        <p class="eyebrow">Discover</p>
+        <h2>Models that suit your computer</h2>
+        <p>Check how much memory a model needs before downloading it. Loam estimates the fit using your RAM and graphics card.</p>
+      </div>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/discover-dark.webp"><img loading="lazy" src="img/discover-light.webp" width="1800" height="1125" alt="Discover: a list of models, each with its size, what it can do and whether it should run well here"></picture>
+    </div>
+    <div class="show flip">
+      <div>
+        <p class="eyebrow">Chat</p>
+        <h2>Explore another answer</h2>
+        <p>Every edit and retry is kept as a version. Branch a conversation, search all of them, attach files and images, read a model's reasoning, or open a temporary chat that is never saved.</p>
+      </div>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/chat-dark.webp"><img loading="lazy" src="img/chat-light.webp" width="1800" height="1125" alt="A chat in Loam: a reply with a table, and the chat list grouped by date"></picture>
+    </div>
+    <div class="show">
+      <div>
+        <p class="eyebrow">Benchmark</p>
+        <h2>Benchmarks you can share</h2>
+        <p>Compare generation speed and time to first token across repeated runs. Save the result as a picture, JSON or Markdown. Your hardware is on it only if you say so.</p>
+        <p><a href="https://github.com/fcarlucc/loam/blob/main/docs/BENCHMARK.md">How it measures</a></p>
+      </div>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/card-dark.webp"><img loading="lazy" src="img/card-light.webp" width="2400" height="1260" alt="A benchmark card: the generation speed of two models, with the number of runs and the date"></picture>
+    </div>
+  </section>
+
+  <section class="wrap" id="privacy">
+    <div class="intro">
+      <p class="eyebrow">Privacy</p>
+        <h2>Privacy, checked by tests</h2>
+      <p>No account or telemetry. Loam checks these privacy protections in its automated test suite.</p>
+    </div>
+    <dl class="promises">
+      <div><dt>Local access</dt><dd>It listens on 127.0.0.1 only, and refuses requests from other hosts and other websites.</dd></div>
+      <div><dt>No external page assets</dt><dd>The tests fail if the app's page asks for anything from outside, whatever a reply contains.</dd></div>
+      <div><dt>Chat deletion</dt><dd>The text of a deleted chat is gone from the database files, not just from the list.</dd></div>
+      <div><dt>Temporary chats</dt><dd>A temporary chat writes nothing to the database.</dd></div>
+      <div><dt>Local engines by default</dt><dd>An engine on another computer is refused unless you opt in.</dd></div>
+    </dl>
+    <p><a href="https://github.com/fcarlucc/loam/blob/main/SECURITY.md">The details, and what is out of scope</a></p>
+  </section>
+
+  <section class="wrap install" id="install">
+    <div class="intro">
+      <p class="eyebrow">Installation</p>
+        <h2>Get Loam running</h2>
+      <p>You need macOS or Linux, and <a href="https://nodejs.org">Node.js</a> 24 or later (or 22, from 22.16 on).</p>
+    </div>
+    <ol class="steps">
+      <li>
+        <h3>Get an engine</h3>
+        <p>Loam talks to the program that runs the models. If you have none, start with <a href="https://ollama.com/download">Ollama</a>. On a Mac with Homebrew:</p>
+        <pre><code>brew install ollama</code></pre>
+      </li>
+      <!-- if:clone -->
+      <li>
+        <h3>Get Loam</h3>
+        <pre><code>git clone https://github.com/fcarlucc/loam.git
+cd loam
+npm install</code></pre>
+      </li>
+      <li>
+        <h3>Start it</h3>
+        <pre><code>npm run dev</code></pre>
+        <p>Open the address it prints. Loam starts Ollama if needed and helps you choose a first model. Ctrl+C ends it.</p>
+      </li>
+      <!-- end:clone -->
+      <!-- if:npm -->
+      <li>
+        <h3>Start Loam</h3>
+        <pre><code>npx loam-ai</code></pre>
+        <p>It opens in your browser, starts Ollama if needed and helps you choose a first model. Ctrl+C ends it.</p>
+      </li>
+      <li>
+        <h3>Keep it</h3>
+        <p>If you like it, install the <code>loam</code> command:</p>
+        <pre><code>npm install -g loam-ai</code></pre>
+      </li>
+      <!-- end:npm -->
+    </ol>
+
+    <h3>Good to know</h3>
+    <dl class="commands">
+      <!-- if:clone -->
+      <div><dt>Update</dt><dd><pre><code>git pull &amp;&amp; npm install</code></pre></dd></div>
+      <div><dt>Leave Ollama alone</dt><dd><pre><code>npm run dev:raw</code></pre></dd></div>
+      <div><dt>Faster, for daily use</dt><dd><pre><code>npm run build &amp;&amp; npm start</code></pre></dd></div>
+      <!-- end:clone -->
+      <!-- if:npm -->
+      <div><dt>Update</dt><dd><pre><code>npm install -g loam-ai@latest</code></pre></dd></div>
+      <div><dt>Leave Ollama alone</dt><dd><pre><code>loam --no-ollama</code></pre></dd></div>
+      <div><dt>Choose the port</dt><dd><pre><code>loam --port 4000</code></pre></dd></div>
+      <div><dt>Uninstall</dt><dd><pre><code>npm uninstall -g loam-ai</code></pre></dd></div>
+      <!-- end:npm -->
+    </dl>
+    <ul class="notes">
+      <li>LM Studio, llama.cpp, MLX and any server with the OpenAI chat API work too: <a href="https://github.com/fcarlucc/loam/blob/main/docs/ENGINES.md">engines</a>.</li>
+      <li>Homebrew's Ollama service is stopped when Loam closes, even if it was already running.</li>
+      <li>Linux is new and has seen few real machines. <a href="https://github.com/fcarlucc/loam/blob/main/docs/BETA.md">Your report helps</a>.</li>
+      <li>Windows isn't supported yet.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Loam is free software under the <a href="https://github.com/fcarlucc/loam/blob/main/LICENSE">MIT license</a>.</p>
+  <nav aria-label="Project">
+    <a href="https://github.com/fcarlucc/loam">GitHub ↗</a>
+    <a href="https://github.com/fcarlucc/loam/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/fcarlucc/loam/issues">Issues</a>
+  </nav>
+</footer>
+</body>
+</html>

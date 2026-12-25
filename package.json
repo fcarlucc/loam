@@ -16,6 +16,7 @@
     "test:api": "node --test --test-concurrency=1 tests/e2e/api.test.mjs tests/e2e/migration.test.mjs",
     "showcase": "node scripts/showcase.mjs",
     "brand": "node scripts/brand.mjs",
+    "site": "node scripts/site.mjs",
     "test:lifecycle": "node --test --test-concurrency=1 tests/e2e/lifecycle.test.mjs",
     "test:unit": "node --test --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"tests/unit/*.test.mjs\"",
     "test:ui": "playwright test",
