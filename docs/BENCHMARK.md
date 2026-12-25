@@ -65,7 +65,7 @@ If Loam is set to unload models right after each reply, that applies from the la
 
 ### The long prompt
 
-The extended mode also reads a text of about 1,500 tokens, then answers "Summarize the text above in about 150 words."
+The extended mode also reads a text of about 1,300 tokens, then answers "Summarize the text above in about 150 words."
 The text is in [`lib/benchmark-long.ts`](../lib/benchmark-long.ts), and has the same changing first line and the same settings.
 Its reading speed is the one to trust for documents and long chats. It is kept apart from the short one, and so is its
 generation speed, which goes down as the context fills.

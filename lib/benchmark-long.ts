@@ -1,4 +1,4 @@
-// The long prompt of the extended benchmark: about 1,500 tokens to read, enough for the reading speed to mean something,
+// The long prompt of the extended benchmark: about 1,300 tokens to read, enough for the reading speed to mean something,
 // and short enough to fit in a context of 4,096 with the answer. Written for this, and about nothing in particular.
 // Changing a word changes what is measured: see PROTOCOL in lib/benchmark.ts.
 const TEXT = `The harbor town of Vellmar sits where a slow river meets a cold sea. For most of its history the river mattered more than the sea. Barges came down from the hills with timber, slate and wool, and went back up with salt, lamp oil and dried fish. The boats were flat and wide, because the last few miles of the river were shallow, and a crew of three could steer one with long poles. Old account books list the cargo of every barge, the name of its owner and the state of the weather, and they show that trade stopped for about six weeks each winter, when ice closed the upper locks.

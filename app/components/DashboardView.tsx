@@ -378,7 +378,7 @@ export function DashboardView({
                 <p className="mt-1 text-sm text-muted">
                   Every run uses the same prompt with fixed settings (temperature 0, at most 300 tokens), so results compare across
                   models and over time. Prompt: <span className="italic">“{prompt}”</span>, after a first line with a number that changes at
-                  every run (“Run 417.”), so that the engine reads all of it each time instead of remembering it. The extended mode adds a text of about 1,500 tokens.
+                  every run (“Run 417.”), so that the engine reads all of it each time instead of remembering it. The extended mode adds a text of about 1,300 tokens.
                 </p>
               </div>
 
