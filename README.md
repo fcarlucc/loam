@@ -57,7 +57,8 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 
 **Models**
 - Every local engine in one place: the model picker groups models by engine, and the sidebar shows which are running
-- One-click download of popular Ollama models, labelled by how well they fit your computer's memory
+- One-click download of popular Ollama models, labelled by how well they fit your computer: a Mac's memory, or
+  a graphics card's own memory on a PC
 - See what's loaded in memory and free it; start and stop Ollama from the sidebar
 - Two models side by side on the same prompt, to help you pick one
 
@@ -78,7 +79,7 @@ npm run dev:raw   # leaves Ollama alone: for the other engines, or an Ollama you
 ```
 
 Linux support is new and still experimental ([#26](https://github.com/fcarlucc/loam/issues/26)): the tests run there
-on every push, but the "fits your memory" labels don't know about a separate graphics card yet.
+on every push, but it has seen few real machines yet. Reports are welcome.
 
 Then open the address printed in the terminal (<http://localhost:3000>, or the next free port). For daily use,
 `npm run build && npm start` runs the faster production build on <http://127.0.0.1:3000>.

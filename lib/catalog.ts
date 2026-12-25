@@ -1,3 +1,5 @@
+import type { SystemInfo } from "./types";
+
 // Popular models offered for download. Sizes are the approximate download size in GB.
 export type CatalogModel = { name: string; label: string; sizeGb: number; note: string };
 
@@ -16,21 +18,58 @@ export const CATALOG: CatalogModel[] = [
   { name: "deepseek-r1:8b", label: "DeepSeek R1 8B", sizeGb: 5.2, note: "Step-by-step reasoning" },
 ];
 
-// Will a model of this download size run on this computer? An estimate, made for a Mac: while running a model takes about its
-// download size plus ~1.5 GB for the conversation, and macOS lets the GPU use roughly 75% of the memory.
-export type Fit = "good" | "tight" | "too-big";
-export const modelBudgetGb = (memoryGb: number) => memoryGb * 0.75;
-export function fitFor(sizeGb: number, memoryGb: number): Fit {
-  const need = sizeGb + 1.5;
-  const budget = modelBudgetGb(memoryGb);
-  return need <= budget * 0.8 ? "good" : need <= budget ? "tight" : "too-big";
+// Where a model's weights can live on this computer, which decides how well it runs:
+//   unified  a Mac: the chip shares its memory with the GPU, and macOS lets the GPU use roughly 75% of it;
+//   gpu      a graphics card with memory of its own: what fits there runs well, the rest runs on the processor;
+//   cpu      no graphics card found: the model runs on the processor, from the computer's memory.
+export type ModelMemory = { kind: "unified"; ramGb: number } | { kind: "gpu"; ramGb: number; gpuGb: number } | { kind: "cpu"; ramGb: number };
+
+const toGb = (bytes: number) => bytes / 1024 ** 3;
+export function memoryFor(system: SystemInfo): ModelMemory {
+  const ramGb = Math.round(toGb(system.memoryBytes));
+  if (system.platform === "darwin") return { kind: "unified", ramGb };
+  return system.gpu ? { kind: "gpu", ramGb, gpuGb: toGb(system.gpu.memoryBytes) } : { kind: "cpu", ramGb };
 }
-export const FIT_LABEL: Record<Fit, string> = { good: "Runs well", tight: "Tight fit", "too-big": "Too big" };
-export const FIT_DETAIL: Record<Fit, string> = {
-  good: "it should run well.",
-  tight: "it should run, but slowly if other apps use a lot of memory.",
-  "too-big": "it probably won't fit: expect it to fail or be very slow.",
-};
+
+// While running, a model takes about its download size plus ~1.5 GB for the conversation.
+export const neededGb = (sizeGb: number) => sizeGb + 1.5;
+// What the processor can give a model, beside the system and the other apps.
+const ramBudgetGb = (memory: ModelMemory) => memory.ramGb * 0.6;
+// How much memory models can run well in.
+export const modelBudgetGb = (memory: ModelMemory) =>
+  memory.kind === "unified" ? memory.ramGb * 0.75 : memory.kind === "gpu" ? memory.gpuGb : ramBudgetGb(memory);
+// On the processor alone, only a small model answers at a pleasant speed.
+const SMALL_GB = 2.5;
+
+// Will a model of this download size run on this computer? An estimate.
+export type Fit = "good" | "tight" | "slow" | "too-big";
+export function fitFor(sizeGb: number, memory: ModelMemory): Fit {
+  const need = neededGb(sizeGb);
+  if (memory.kind === "unified") {
+    const budget = modelBudgetGb(memory);
+    return need <= budget * 0.8 ? "good" : need <= budget ? "tight" : "too-big";
+  }
+  if (memory.kind === "gpu") {
+    if (need <= memory.gpuGb * 0.9) return "good";
+    if (need <= memory.gpuGb) return "tight";
+    return need <= memory.gpuGb + ramBudgetGb(memory) ? "slow" : "too-big";
+  }
+  if (need > ramBudgetGb(memory)) return "too-big";
+  return sizeGb <= SMALL_GB ? "good" : "slow";
+}
+export const FIT_LABEL: Record<Fit, string> = { good: "Runs well", tight: "Tight fit", slow: "Runs slowly", "too-big": "Too big" };
+export function fitDetail(fit: Fit, memory: ModelMemory): string {
+  if (fit === "good") return "it should run well.";
+  if (fit === "too-big") return "it probably won't fit: expect it to fail or be very slow.";
+  if (fit === "tight") {
+    return memory.kind === "gpu"
+      ? "it should run, but it nearly fills the graphics card's memory."
+      : "it should run, but slowly if other apps use a lot of memory.";
+  }
+  return memory.kind === "gpu"
+    ? "it doesn't fit in the graphics card's memory, so part of it runs on the processor: expect it to be slow."
+    : "without a graphics card it runs on the processor: expect it to be slow.";
+}
 
 // Same shape Ollama accepts: [registry/][namespace/]name[:tag], e.g. hf.co/user/repo:Q4_K_M
 const MODEL_NAME_RE = /^[a-zA-Z0-9][\w.\-]*(\/[\w.\-]+){0,2}(:[\w.\-]+)?$/;

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FIT_DETAIL, fitFor, isValidModelName, normalizeModelName } from "@/lib/catalog";
+import { fitDetail, fitFor, isValidModelName, memoryFor, neededGb, normalizeModelName } from "@/lib/catalog";
 import { readNdjson } from "@/lib/ndjson";
-import { machineName, memoryGb, useSystemInfo } from "./useSystemInfo";
+import { machineName, useSystemInfo } from "./useSystemInfo";
 
 type Step = "name" | "confirm" | "downloading" | "error";
 type PullChunk = { status?: string; digest?: string; total?: number; completed?: number; error?: string };
@@ -23,6 +23,7 @@ export function InstallDialog({
   onInstalled: (name: string) => void;
 }) {
   const system = useSystemInfo();
+  const memory = system ? memoryFor(system) : null;
   const [name, setName] = useState(initialName ?? "");
   const [step, setStep] = useState<Step>(initialName ? "confirm" : "name");
   const [status, setStatus] = useState("Starting…");
@@ -139,10 +140,12 @@ export function InstallDialog({
               It isn&apos;t installed yet. {sizeGb ? `The download is about ${sizeGb} GB` : "The download can be several GB"} and is
               stored on this {machineName(system)}. It runs fully locally.
             </p>
-            {sizeGb && system && (
-              <p className={`mt-2 text-sm ${fitFor(sizeGb, memoryGb(system)) === "good" ? "text-muted" : "text-danger"}`}>
-                Your {machineName(system)} has {memoryGb(system)} GB of memory and this model needs about {Math.round(sizeGb + 1.5)} GB while
-                running: {FIT_DETAIL[fitFor(sizeGb, memoryGb(system))]}
+            {sizeGb && memory && (
+              <p className={`mt-2 text-sm ${fitFor(sizeGb, memory) === "good" ? "text-muted" : "text-danger"}`}>
+                {memory.kind === "gpu"
+                  ? `Your graphics card has ${Math.round(memory.gpuGb)} GB of memory (the computer ${memory.ramGb} GB)`
+                  : `Your ${machineName(system)} has ${memory.ramGb} GB of memory`}{" "}
+                and this model needs about {Math.round(neededGb(sizeGb))} GB while running: {fitDetail(fitFor(sizeGb, memory), memory)}
               </p>
             )}
           </div>

@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { modelBudgetGb } from "@/lib/catalog";
+import { memoryFor, modelBudgetGb } from "@/lib/catalog";
 import { formatBytes, formatTokens, formatUnload } from "@/lib/format";
 import { KEEP_ALIVE_CHOICES } from "@/lib/settings";
 import type { EngineModels, InstalledModel, LoadedModel, ModelInfo } from "@/lib/types";
 import { TrashIcon, XIcon } from "./icons";
-import { machineName, memoryGb, useSystemInfo } from "./useSystemInfo";
+import { describeSystem, machineName, useSystemInfo } from "./useSystemInfo";
 
 const buttonClass =
   "rounded-lg border border-border px-2.5 py-1 text-xs transition-colors hover:border-accent disabled:opacity-40";
@@ -165,8 +165,12 @@ export function ModelsDialog({ engine, onClose, onModelsChanged }: { engine: Eng
             </h3>
             {system && (
               <p className="text-xs text-muted">
-                This {machineName(system)}: {system.chip ? `${system.chip}, ` : ""}
-                {memoryGb(system)} GB of memory, of which about {Math.round(modelBudgetGb(memoryGb(system)))} GB can hold models.
+                This {machineName(system)}: {describeSystem(system, memoryFor(system))}.{" "}
+                {memoryFor(system).kind === "gpu"
+                  ? "Models that fit in the graphics card's memory run well; larger ones run partly on the processor."
+                  : memoryFor(system).kind === "cpu"
+                    ? `Models run on the processor, in about ${Math.round(modelBudgetGb(memoryFor(system)))} GB of the memory.`
+                    : `About ${Math.round(modelBudgetGb(memoryFor(system)))} GB of the memory can hold models.`}
               </p>
             )}
             {loaded.length === 0 ? (
