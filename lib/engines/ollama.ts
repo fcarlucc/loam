@@ -1,5 +1,5 @@
-import { isHomebrewOllamaUrl } from "./presets";
 import { engineFetch } from "./fetch";
+import { canPowerOllama } from "../ollama-power";
 import { KEEP_ALIVE_DEFAULT, isThinkValue } from "../settings";
 import { readNdjson } from "../ndjson";
 import type { EngineConfig, InstalledModel, LoadedModel, ModelInfo, ReplyStats } from "../types";
@@ -74,10 +74,9 @@ export class OllamaEngine implements Engine {
   readonly supports: EngineFeatures;
 
   constructor(readonly config: EngineConfig) {
-    // Starting and stopping runs `brew services`, which manages the one Ollama at the default address: only the
-    // built-in engine pointing there can use it, never another Ollama (it would start or stop the wrong one).
-    // Homebrew's service is a macOS thing: elsewhere the app can't start or stop Ollama yet.
-    this.supports = { ...OLLAMA_FEATURES, power: process.platform === "darwin" && config.builtin && isHomebrewOllamaUrl(config.baseUrl) };
+    // Only the built-in engine can be started and stopped, and only while it points at the Ollama that
+    // Homebrew or the launcher manages: for another Ollama the switch would start or stop the wrong one.
+    this.supports = { ...OLLAMA_FEATURES, power: config.builtin && canPowerOllama(config.baseUrl) };
   }
 
   private url(path: string) {

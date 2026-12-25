@@ -28,9 +28,11 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:unit
-      # API tests run against a fake Ollama with a throwaway database. The lifecycle tests need
-      # Homebrew's real Ollama service, so they run locally only (npm run test:e2e).
+      # API tests run against a fake Ollama with a throwaway database.
       - run: npm run test:api
+      # Starting and stopping Ollama with the app, with a stand-in for the `ollama` command. The same tests
+      # with the real Ollama (Homebrew's service, `ollama serve`) run locally only: npm run test:e2e.
+      - run: npm run test:lifecycle
 
   test-ui:
     # Browser tests of the UI, against the app and a fake Ollama (see tests/ui).

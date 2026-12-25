@@ -38,7 +38,8 @@ export function echo(messages) {
 // Ollama lists untagged models as name:latest.
 const withTag = (name) => (name.slice(name.lastIndexOf("/") + 1).includes(":") ? name : `${name}:latest`);
 
-export async function startFakeOllama() {
+// `port` fixes the port to listen on; by default a free one is picked.
+export async function startFakeOllama({ port: wanted = 0 } = {}) {
   const installed = new Map(Object.entries(MODELS).map(([name, m]) => [name, { ...m }]));
   const loaded = new Map(); // model -> expires_at
   const requests = []; // { method, path, body, at, aborted, chunks, finished }
@@ -200,7 +201,7 @@ export async function startFakeOllama() {
     }
   });
 
-  server.listen(0, "127.0.0.1");
+  server.listen(wanted, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address();
   const listen = async () => {

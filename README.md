@@ -73,13 +73,12 @@ Requirements: macOS or Linux, Node.js `^22.13.0 || >=23.4.0`, and at least one e
 
 ```bash
 npm install
-npm run dev       # on a Mac with Homebrew's Ollama: starts it, and stops it when the app exits
-npm run dev:raw   # with the Ollama app, on Linux, or with any engine that is already running
+npm run dev       # starts Ollama if it isn't running, and stops it when the app exits
+npm run dev:raw   # leaves Ollama alone: for the other engines, or an Ollama you look after yourself
 ```
 
 Linux support is new and still experimental ([#26](https://github.com/fcarlucc/loam/issues/26)): the tests run there
-on every push, but Loam doesn't start or stop Ollama for you yet, and the "fits your memory" labels don't know about
-a separate graphics card.
+on every push, but the "fits your memory" labels don't know about a separate graphics card yet.
 
 Then open the address printed in the terminal (<http://localhost:3000>, or the next free port). For daily use,
 `npm run build && npm start` runs the faster production build on <http://127.0.0.1:3000>.
@@ -101,6 +100,20 @@ check the URL and press **Test connection**.
 Chatting works the same everywhere. Downloading, deleting and unloading models are Ollama only; the other servers
 manage their own models. Details in [docs/ENGINES.md](docs/ENGINES.md).
 
+### Starting and stopping Ollama
+
+`npm run dev` looks at how Ollama is installed and never leaves a model in memory behind:
+
+| Your Ollama | When the app starts | When the app exits |
+| --- | --- | --- |
+| Homebrew's `ollama` on a Mac | its service is restarted | the service is stopped |
+| The `ollama` command, not running (Linux, or a Mac with the Ollama app closed) | `ollama serve` runs under Loam | it is ended, even if Loam is killed |
+| Already running (the Ollama app, the system service on Linux) | used as it is | left running, its models unloaded from memory |
+
+The sidebar's power switch is there in the first two cases. `LOAM_OLLAMA=brew`, `serve` or `external` picks a row
+yourself, and `LOAM_OLLAMA_BIN` says where the `ollama` command is when it isn't on the `PATH`. On Linux, models
+downloaded while the system service ran belong to that service: an `ollama serve` under Loam won't list them.
+
 Only engines on this machine are accepted (`localhost`, `127.0.0.1`, `[::1]`): an engine on another computer would
 send your messages over the network. To allow it anyway, start the app with `ALLOW_REMOTE_ENGINES=1`; such engines
 are then marked **Remote**.
@@ -114,6 +127,8 @@ SQLite keeps recent changes in `ollama-wrap.db-wal` next to the database, so the
 | --- | --- | --- |
 | `OLLAMA_HOST_URL` | `http://localhost:11434` | Where the built-in Ollama is |
 | `OLLAMA_WRAP_DATA_DIR` | `data/` | Where chats and settings are stored |
+| `LOAM_OLLAMA` | worked out | `brew`, `serve` or `external`: how `npm run dev` starts and stops Ollama |
+| `LOAM_OLLAMA_BIN` | found on the `PATH` | The `ollama` command to run |
 | `ALLOW_REMOTE_ENGINES` | unset | `1` accepts engines on other machines |
 
 ## Roadmap

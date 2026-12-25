@@ -8,6 +8,8 @@ enforced, and how to report a problem.
 - **Your chats stay on your machine.** Messages, attachments and settings are stored in a local SQLite database.
   Nothing is sent to a server, there is no account, no telemetry and no analytics.
 - **Only you can reach the app.** The server listens on `127.0.0.1`, so other devices on your network can't connect.
+  When the app runs Ollama itself, Ollama is bound to the loopback too, and the app's power switch reaches the
+  launcher through a socket file in a folder only your user can open, not through the network.
 - **Other websites can't use it.** The API rejects requests whose `Host` isn't local (DNS rebinding) and changes that
   don't come from the app's own page (CSRF).
 - **Replies can't phone home.** Images in model replies are shown as links and never loaded automatically. Math and
@@ -42,7 +44,8 @@ math and diagrams point elsewhere. The tests run on every push (see the CI badge
   engine's URL uses. The app marks such engines as remote; it can't make the connection private.
 - A temporary chat is only temporary in this app. The engine still sees it, like any chat: it may keep it in memory
   while the model stays loaded, or in its own logs if you turned them on.
-- If the app's process is killed with `kill -9`, it can't stop Ollama, which keeps running until you stop it.
+- If the app's process is killed with `kill -9`, it can't stop an Ollama run as Homebrew's service, which keeps
+  running until you stop it (`brew services stop ollama`). An `ollama serve` started by the app is still ended.
 - Anyone with access to your user account can read the database file, like any other file you own.
 
 ## Reporting a vulnerability

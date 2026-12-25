@@ -1,17 +1,16 @@
 // Starts Ollama, then Next (reachable from this machine only).
-// On every exit (Ctrl+C, terminal closed, crash) it stops Ollama.
-// With --no-ollama it only starts Next, leaving Ollama alone. So it does off macOS, for now: Ollama is
-// started and stopped through Homebrew's service.
-import { spawn, spawnSync } from "node:child_process";
+// On every exit (Ctrl+C, terminal closed, crash) it stops Ollama, if it is the one that started it; an Ollama
+// that was already running has its models unloaded instead. How depends on the install: see scripts/ollama.mjs.
+// With --no-ollama it only starts Next, leaving Ollama alone.
+import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import net from "node:net";
+import { createOllama } from "./ollama.mjs";
 
 const require = createRequire(import.meta.url);
 const OLLAMA_URL = process.env.OLLAMA_HOST_URL ?? "http://localhost:11434";
 
 const args = process.argv.slice(2).filter((a) => a !== "--no-ollama");
-const wantsOllama = !process.argv.includes("--no-ollama");
-const manageOllama = wantsOllama && process.platform === "darwin";
 
 // Once the terminal is gone, writing to it fails: that must never break the shutdown path.
 process.stdout.on("error", () => {});
@@ -22,27 +21,7 @@ const log = (msg) => {
   } catch {}
 };
 
-async function isUp() {
-  try {
-    const res = await fetch(`${OLLAMA_URL}/api/version`, { signal: AbortSignal.timeout(1000) });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-function brew(action, stdio = "inherit") {
-  return spawnSync("brew", ["services", action, "ollama"], { stdio }).status === 0;
-}
-
-let stopped = !manageOllama;
-function stopOllama() {
-  if (stopped) return;
-  stopped = true;
-  // Silent on purpose: brew aborts if it can't print to a closed terminal.
-  const ok = brew("stop", "ignore");
-  log(ok ? "Ollama stopped." : "Could not stop Ollama: run `brew services stop ollama`.");
-}
+const ollama = await createOllama({ url: OLLAMA_URL, disabled: process.argv.includes("--no-ollama"), log });
 
 // Something already answers on this port, on IPv4 or IPv6 localhost.
 function portTaken(port) {
@@ -67,16 +46,7 @@ async function freePort(start) {
   return start;
 }
 
-if (wantsOllama && !manageOllama) {
-  log("Starting and stopping Ollama isn't supported on this system yet: the app uses the Ollama that is already running.");
-}
-if (manageOllama) {
-  if (await isUp()) log("Ollama was already running (maybe left over from a previous session): restarting it.");
-  log("Starting Ollama…");
-  if (!brew("restart")) {
-    log("Could not start Ollama via brew: the app will start anyway, use the button in the UI.");
-  }
-}
+await ollama.start();
 
 // The port passed with -p / --port, if any.
 function portFromArgs() {
@@ -98,7 +68,7 @@ if (port === undefined) {
 
 const nextBin = require.resolve("next/dist/bin/next");
 // Next.js would otherwise send anonymous usage data to Vercel: everything stays on this machine.
-const env = { ...process.env, NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED ?? "1" };
+const env = { ...process.env, NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED ?? "1", ...ollama.env() };
 // Next gets a process group of its own. `next dev` runs the server in a child process: if the CLI is killed
 // outright, that child lives on and keeps the port, and the group is how it is found and ended (see below).
 // The terminal's signals then reach this script only, which passes them on.
@@ -124,7 +94,7 @@ child.on("exit", (code) => {
   try {
     process.kill(-child.pid, "SIGKILL");
   } catch {}
-  stopOllama();
-  process.exit(code ?? 0);
+  void ollama.stop().finally(() => process.exit(code ?? 0));
 });
-process.on("exit", stopOllama);
+// Should this script end any other way, Ollama is still stopped.
+process.on("exit", () => ollama.stopNow());
