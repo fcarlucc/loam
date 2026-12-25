@@ -32,26 +32,31 @@ export function phaseOf(a: Pick<Answer, "status" | "text" | "thinking">): Phase 
   return a.text ? "writing" : a.thinking ? "thinking" : "starting";
 }
 
-// The few words next to a model's name. `now` moves while a model works, so the time is seen to pass and
-// a long wait doesn't look like a stopped app.
-function phaseLabel(a: Answer, now: number): string {
-  const since = (from?: number) => (from ? ` ${formatDuration(Math.max(0, now - from))}` : "");
-  switch (phaseOf(a)) {
-    case "waiting":
-      return "Waiting for the other model…";
-    case "starting":
-      return `Starting…${since(a.askedAt)}`;
-    case "thinking":
-      return `Thinking…${since(a.thinkingAt)}`;
-    case "writing":
-      return "Writing…";
-    case "stopped":
-      return "Stopped";
-    case "error":
-      return "Failed";
-    default:
-      return "";
-  }
+const PHASE_LABEL: Record<Phase, string> = {
+  waiting: "Waiting for the other model…",
+  starting: "Starting…",
+  thinking: "Thinking…",
+  writing: "Writing…",
+  done: "",
+  stopped: "Stopped",
+  error: "Failed",
+};
+
+// The time since a moment, moving: it is seen to pass, so a long wait doesn't look like a stopped app. It keeps
+// its own clock (the answers aren't drawn again at every tick), and is hidden from screen readers, which would
+// otherwise read out every change.
+function Elapsed({ from }: { from: number }) {
+  const [now, setNow] = useState(from);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span aria-hidden data-testid="elapsed">
+      {" "}
+      {formatDuration(Math.max(0, now - from))}
+    </span>
+  );
 }
 
 const PHASE_HINT: Partial<Record<Phase, string>> = {
@@ -93,13 +98,6 @@ export function CompareView({
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const running = answers?.some((a) => a.status === "waiting" || a.status === "streaming") ?? false;
-  // The clock the labels read, ticking only while a model works.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, [running]);
   const ready = anyOnline && !!modelA && !!modelB && !running;
 
   const update = (i: number, change: (a: Answer) => Answer) =>
@@ -214,8 +212,10 @@ export function CompareView({
                 <section key={i} aria-label={`Answer from ${a.model}`} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border p-4">
                   <h3 className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-mono">{a.model}</span>
-                    <span role="status" title={PHASE_HINT[phaseOf(a)]} data-phase={phaseOf(a)} className="shrink-0 text-muted tabular-nums">
-                      {phaseLabel(a, now)}
+                    <span title={PHASE_HINT[phaseOf(a)]} className="shrink-0 text-muted tabular-nums">
+                      <span role="status">{PHASE_LABEL[phaseOf(a)]}</span>
+                      {phaseOf(a) === "starting" && a.askedAt && <Elapsed key="starting" from={a.askedAt} />}
+                      {phaseOf(a) === "thinking" && a.thinkingAt && <Elapsed key="thinking" from={a.thinkingAt} />}
                     </span>
                   </h3>
                   {a.thinking && (

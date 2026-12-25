@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 
 const answer = (page: Page, model: string) => page.getByRole("region", { name: `Answer from ${model}` });
 const status = (page: Page, model: string) => answer(page, model).getByRole("status");
+const elapsed = (page: Page, model: string) => answer(page, model).getByTestId("elapsed");
 
 async function openCompare(page: Page, a: string, b: string) {
   await openApp(page);
@@ -21,12 +22,16 @@ test("each model's state is shown while it works: starting, thinking, writing", 
   await page.getByRole("button", { name: "Ask both models" }).click();
 
   // Nothing has come yet: the engine loads the model. The time is counted from the moment it was asked.
-  await expect(status(page, "ponder:latest")).toHaveText(/^Starting… \d/);
+  await expect(status(page, "ponder:latest")).toHaveText("Starting…");
+  await expect(elapsed(page, "ponder:latest")).toHaveText(/^\s*\d/);
   await expect(status(page, "fake:latest")).toHaveText("Waiting for the other model…");
 
   // It reasons: said in words, with its own clock, and the thoughts are there to read while they come.
-  await expect(status(page, "ponder:latest")).toHaveText(/^Thinking… \d/);
-  await expect(status(page, "ponder:latest")).toHaveAttribute("title", "The model is reasoning before it answers");
+  await expect(status(page, "ponder:latest")).toHaveText("Thinking…");
+  await expect(answer(page, "ponder:latest").getByTitle("The model is reasoning before it answers")).toBeVisible();
+  // The clock moves on screen, but outside the status: a screen reader hears each state once, not every tick.
+  await expect(elapsed(page, "ponder:latest")).toHaveText(/^\s*0\.[2-9] s|^\s*[1-9]/);
+  await expect(elapsed(page, "ponder:latest")).toHaveAttribute("aria-hidden", "true");
   await expect(answer(page, "ponder:latest")).toContainText("Thinking about:");
   await expect(status(page, "fake:latest")).toHaveText("Waiting for the other model…");
 
@@ -53,7 +58,7 @@ test("stopping while a model thinks says so, and keeps what it had thought", asy
   await openCompare(page, "ponder:latest", "fake:latest");
   await page.getByRole("textbox", { name: "Prompt for both models" }).fill("one two three four five six seven eight nine ten");
   await page.getByRole("button", { name: "Ask both models" }).click();
-  await expect(status(page, "ponder:latest")).toHaveText(/^Thinking… \d/);
+  await expect(status(page, "ponder:latest")).toHaveText("Thinking…");
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(status(page, "ponder:latest")).toHaveText("Stopped");
   await expect(status(page, "fake:latest")).toHaveText("Stopped");
