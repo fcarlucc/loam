@@ -158,8 +158,9 @@ ask for it.
 
 ## Contributing
 
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for setup and tests. What changed between versions is in the [changelog](CHANGELOG.md). Please report
-security issues privately, as described in [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for setup and tests. What changed between
+versions is in the [changelog](CHANGELOG.md). Please report security issues privately, as described in
+[SECURITY.md](SECURITY.md).
 
 ## License
 
