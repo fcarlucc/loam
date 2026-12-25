@@ -1,0 +1,234 @@
+// How the launcher (scripts/dev.mjs) starts and stops Ollama, which depends on how Ollama is installed:
+//
+//   brew      Homebrew's formula on a Mac: its service is restarted, and stopped on exit.
+//   serve     an `ollama` command and nothing running yet: `ollama serve` runs under the launcher, and is
+//             ended on exit, also when the launcher is killed outright (see ollama-keeper.mjs).
+//   external  an Ollama that was already running (the Ollama app, a system service on Linux): it isn't the
+//             launcher's to stop, so on exit its models are unloaded instead, which frees the memory.
+//   none      --no-ollama: Ollama is left exactly as it is.
+//
+// The mode is chosen by looking at the machine; LOAM_OLLAMA=brew|serve|external forces one, and
+// LOAM_OLLAMA_BIN names the `ollama` command when it isn't on the PATH.
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import { delimiter, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const KEEPER = fileURLToPath(new URL("./ollama-keeper.mjs", import.meta.url));
+const UNLOAD = fileURLToPath(new URL("./ollama-unload.mjs", import.meta.url));
+const FORCED = ["brew", "serve", "external"];
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function parse(url) {
+  try {
+    return new URL(url);
+  } catch {
+    return null;
+  }
+}
+
+export const isLoopbackUrl = (url) => LOOPBACK.has(parse(url)?.hostname.toLowerCase() ?? "");
+
+// The address Homebrew's service listens on (the same rule as isHomebrewOllamaUrl in lib/engines/presets.ts).
+export function isHomebrewUrl(url) {
+  const u = parse(url);
+  return !!u && LOOPBACK.has(u.hostname.toLowerCase()) && u.port === "11434" && (u.pathname === "/" || u.pathname === "");
+}
+
+// Is Homebrew's ollama formula installed? Its folder is looked up directly: asking `brew` takes a second.
+export function brewFormulaInstalled(platform = process.platform, env = process.env) {
+  if (platform !== "darwin") return false;
+  return [env.HOMEBREW_PREFIX, "/opt/homebrew", "/usr/local"].some((prefix) => prefix && existsSync(join(prefix, "opt", "ollama")));
+}
+
+// The `ollama` command: LOAM_OLLAMA_BIN, the PATH, then the places installers put it.
+export function findOllama(env = process.env, platform = process.platform) {
+  if (env.LOAM_OLLAMA_BIN) return existsSync(env.LOAM_OLLAMA_BIN) ? env.LOAM_OLLAMA_BIN : null;
+  const name = platform === "win32" ? "ollama.exe" : "ollama";
+  const dirs = [
+    ...(env.PATH ?? "").split(delimiter),
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/usr/bin",
+    join(os.homedir(), ".local", "bin"),
+    "/Applications/Ollama.app/Contents/Resources",
+  ];
+  for (const dir of dirs) if (dir && existsSync(join(dir, name))) return join(dir, name);
+  return null;
+}
+
+// Which mode fits: `disabled` is --no-ollama, `forced` is LOAM_OLLAMA, `brew` whether Homebrew's formula is
+// installed, `up` whether something answers at `url` already, `bin` the `ollama` command if there is one.
+export function chooseMode({ disabled, forced, url, brew, up, bin }) {
+  if (disabled) return "none";
+  if (forced) return forced;
+  if (brew && isHomebrewUrl(url)) return "brew";
+  if (up) return "external";
+  if (bin && isLoopbackUrl(url)) return "serve";
+  return "external";
+}
+
+export async function isUp(url) {
+  try {
+    return (await fetch(`${url}/api/version`, { signal: AbortSignal.timeout(1000) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+const exited = (child) => child.exitCode !== null || child.signalCode !== null;
+
+// Sets up Ollama for one run of the launcher. `log` prints a line for the user.
+export async function createOllama({ url, disabled, log }) {
+  const forcedRaw = process.env.LOAM_OLLAMA?.trim().toLowerCase();
+  if (forcedRaw && !FORCED.includes(forcedRaw)) {
+    log(`LOAM_OLLAMA=${process.env.LOAM_OLLAMA} isn't one of ${FORCED.join(", ")}: ignored.`);
+  }
+  const forced = FORCED.includes(forcedRaw) ? forcedRaw : undefined;
+  const bin = findOllama();
+  const brew = brewFormulaInstalled();
+  const mode = chooseMode({ disabled, forced, url, brew, up: disabled || forced ? false : await isUp(url), bin });
+
+  let keeper = null; // the process that runs `ollama serve`
+  let control = null; // { server, dir, path }: how the app asks for a start or a stop
+  let done = false; // stopped for good: the launcher is exiting
+
+  const brewService = (action, stdio = "inherit") => spawnSync("brew", ["services", action, "ollama"], { stdio }).status === 0;
+
+  function serve() {
+    if (keeper && !exited(keeper)) return true;
+    if (!isLoopbackUrl(url)) {
+      log(`${url} is on another machine: Ollama is only ever started on this one.`);
+      return false;
+    }
+    if (!bin) {
+      log("Could not find the `ollama` command: install Ollama, or set LOAM_OLLAMA_BIN to where it is.");
+      return false;
+    }
+    const u = new URL(url);
+    // Ollama binds where OLLAMA_HOST says: the address the app uses, which is on this machine.
+    const host = `${u.hostname === "localhost" ? "127.0.0.1" : u.hostname}:${u.port || (u.protocol === "https:" ? "443" : "80")}`;
+    const child = spawn(process.execPath, [KEEPER, bin], { stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, OLLAMA_HOST: host } });
+    child.stdin.on("error", () => {});
+    child.on("error", () => {});
+    child.on("exit", () => {
+      if (keeper === child) keeper = null;
+    });
+    keeper = child;
+    return true;
+  }
+
+  // Ends `ollama serve` and resolves once it is gone. The keeper does the work: it also escalates to a kill.
+  function endServe() {
+    const child = keeper;
+    if (!child || exited(child)) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 10_000);
+      child.once("exit", () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+      child.kill("SIGTERM");
+    });
+  }
+
+  // The app's power switch (app/api/ollama/power) reaches the launcher here, in serve mode: a socket in a
+  // folder only this user can open, one JSON line in, one out. Nothing listens on the network.
+  function listen() {
+    const dir = mkdtempSync(join(os.tmpdir(), "loam-"));
+    const path = process.platform === "win32" ? `\\\\.\\pipe\\loam-${process.pid}` : join(dir, "control.sock");
+    const server = net.createServer((socket) => {
+      let text = "";
+      socket.on("error", () => {});
+      socket.on("data", async (chunk) => {
+        text += chunk;
+        if (!text.includes("\n")) return;
+        let action;
+        try {
+          action = JSON.parse(text).action;
+        } catch {}
+        let reply = { ok: false, error: "Invalid action" };
+        if (done) reply = { ok: false, error: "The app is shutting down" };
+        else if (action === "start") reply = serve() ? { ok: true } : { ok: false, error: "Ollama can't be started here: see the terminal" };
+        else if (action === "stop") reply = (await endServe()) ? { ok: true } : { ok: false, error: "Ollama didn't stop" };
+        socket.end(`${JSON.stringify(reply)}\n`);
+      });
+    });
+    server.on("error", () => {});
+    server.listen(path);
+    server.unref();
+    control = { server, dir, path };
+  }
+
+  async function start() {
+    if (mode === "brew") {
+      if (await isUp(url)) log("Ollama was already running (maybe left over from a previous session): restarting it.");
+      log("Starting Ollama…");
+      if (!brewService("restart")) log("Could not start Ollama via brew: the app will start anyway, use the button in the UI.");
+    } else if (mode === "serve") {
+      listen();
+      log("Starting Ollama…");
+      serve();
+      if (process.platform === "linux" && existsSync("/usr/share/ollama/.ollama/models") && !existsSync(join(os.homedir(), ".ollama", "models"))) {
+        log("Models downloaded by Ollama's system service are stored for that service only: start it (sudo systemctl start ollama) to use them.");
+      }
+    } else if (mode === "external") {
+      log(
+        (await isUp(url))
+          ? "Ollama is already running: the app uses it and leaves it running, and unloads its models on exit."
+          : "Ollama isn't running, and there is no `ollama` command to start it with: start it yourself.",
+      );
+    }
+  }
+
+  // What Next needs to know (see lib/ollama-power.ts): how the power switch works here, if it does.
+  function env() {
+    if (mode === "serve") return { LOAM_OLLAMA_POWER: "launcher", LOAM_OLLAMA_CONTROL: control?.path ?? "", LOAM_OLLAMA_URL: url };
+    // Homebrew's service can be switched from the app whoever started it.
+    return { LOAM_OLLAMA_POWER: mode === "brew" || brew ? "brew" : "none" };
+  }
+
+  // Frees the memory of an Ollama that stays up. On this machine only: a remote one may serve other people.
+  function unload() {
+    if (!isLoopbackUrl(url)) return;
+    const result = spawnSync(process.execPath, [UNLOAD, url], { encoding: "utf8", timeout: 8000, stdio: ["ignore", "pipe", "ignore"] });
+    const count = Number(result.stdout?.trim());
+    if (count > 0) log(`Ollama keeps running; ${count === 1 ? "its model was" : `its ${count} models were`} unloaded from memory.`);
+  }
+
+  function cleanup() {
+    if (!control) return;
+    control.server.close();
+    rmSync(control.dir, { recursive: true, force: true });
+    control = null;
+  }
+
+  // Stops Ollama as the launcher exits and waits until it is gone. Safe to call more than once.
+  async function stop() {
+    if (done) return;
+    done = true;
+    if (mode === "brew") {
+      // Silent on purpose: brew aborts if it can't print to a closed terminal.
+      log(brewService("stop", "ignore") ? "Ollama stopped." : "Could not stop Ollama: run `brew services stop ollama`.");
+    } else if (mode === "serve") {
+      log((await endServe()) ? "Ollama stopped." : "Could not stop Ollama: end the `ollama serve` process by hand.");
+    } else if (mode === "external") {
+      unload();
+    }
+    cleanup();
+  }
+
+  // The same from an exit handler, where nothing can be awaited: the keeper ends `ollama serve` on its own.
+  function stopNow() {
+    if (done) return;
+    done = true;
+    if (mode === "brew") brewService("stop", "ignore");
+    else if (mode === "serve") keeper?.kill("SIGTERM");
+    else if (mode === "external") unload();
+    cleanup();
+  }
+
+  return { mode, start, env, stop, stopNow };
+}

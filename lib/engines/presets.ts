@@ -33,7 +33,7 @@ export function parseEngineName(value: unknown): string | null {
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-// Is this the address Homebrew's Ollama service listens on? Only that Ollama is started and stopped from the app.
+// Is this the address Homebrew's Ollama service listens on? The only Ollama its service can start and stop.
 export function isHomebrewOllamaUrl(url: string) {
   try {
     const u = new URL(url);

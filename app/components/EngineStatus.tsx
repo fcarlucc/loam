@@ -32,7 +32,7 @@ const rememberedLayout = () => {
 // The status of every engine, at the bottom of the sidebar. With only the built-in Ollama it is the card
 // users know: "Ollama is running" with the power button. With more engines it sums them up ("3 of 4 engines
 // running", one dot per engine) and opens the Engines dialog; the power button stays for the built-in Ollama
-// alone, on its own line, as it is the only engine the app can start and stop (Homebrew's service).
+// alone, on its own line, as it is the only engine the app can start and stop (see lib/ollama-power.ts).
 export function EngineStatus({
   engines,
   loaded,

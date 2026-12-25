@@ -9,8 +9,8 @@ Requirements: macOS or Linux, Node.js `^22.13.0 || >=23.4.0`, and Ollama (the of
 
 ```bash
 npm install
-npm run dev       # on a Mac with Homebrew's Ollama: starts it, and stops it when the app exits
-npm run dev:raw   # with the Ollama app, on Linux, or with any Ollama already running
+npm run dev       # starts Ollama if it isn't running, and stops it when the app exits
+npm run dev:raw   # leaves Ollama alone
 ```
 
 ## Before you open a pull request
@@ -18,13 +18,16 @@ npm run dev:raw   # with the Ollama app, on Linux, or with any Ollama already ru
 ```bash
 npm run lint
 npm run typecheck
-npm run test:api   # API tests against a fake Ollama, no model needed
-npm run test:unit  # small pure functions (lib/math.ts)
-npm run test:ui    # browser tests of the UI, same fake Ollama (Chromium: npx playwright install chromium, once)
+npm run test:api        # API tests against a fake Ollama, no model needed
+npm run test:lifecycle  # starting and stopping Ollama with the app (scripts/dev.mjs)
+npm run test:unit       # small pure functions (lib/math.ts, the launcher's choices)
+npm run test:ui         # browser tests of the UI, same fake Ollama (Chromium: npx playwright install chromium, once)
 ```
 
-`npm run test:e2e` also runs the lifecycle tests, which restart Homebrew's real Ollama service; they skip themselves
-when Ollama is already running, and where there is no Homebrew (Linux). CI runs everything else on macOS and Ubuntu.
+The lifecycle tests run three ways: with a stand-in for the `ollama` command (anywhere, CI included), and with the
+real Ollama, as Homebrew's service and as `ollama serve`. The last two restart your Ollama, so they skip themselves
+when it is already running or isn't installed. `npm run test:e2e` runs the API and the lifecycle tests together. CI
+runs them on macOS and Ubuntu, where only the stand-in is there.
 
 The browser tests (`tests/ui`, [Playwright](https://playwright.dev)) start the app with a throwaway database and a
 fake Ollama, like the API tests, and click through the main flows: sending and stopping a reply, versions, branching,

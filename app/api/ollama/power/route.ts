@@ -1,21 +1,10 @@
-import { execFile } from "node:child_process";
 import { resolveOllama } from "@/lib/engines";
 import { jsonError, readJson } from "@/lib/http";
+import { powerOllama } from "@/lib/ollama-power";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function brew(action: "start" | "stop") {
-  return new Promise<void>((resolve, reject) => {
-    execFile(
-      "brew",
-      ["services", action, "ollama"],
-      { env: { ...process.env, PATH: `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH}` } },
-      (err, _out, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve()),
-    );
-  });
-}
-
-// Starts or stops Homebrew's Ollama service, then waits until the engine answers (or stops answering).
+// Starts or stops Ollama (see lib/ollama-power.ts), then waits until the engine answers (or stops answering).
 export async function POST(request: Request) {
   const body = await readJson(request);
   const { action } = body;
@@ -25,7 +14,7 @@ export async function POST(request: Request) {
   if (!engine.supports.power) return jsonError(`${engine.config.name} can't be started or stopped from here`, 400);
 
   try {
-    await brew(action);
+    await powerOllama(action);
   } catch (e) {
     return jsonError(e instanceof Error ? e.message : "Something went wrong", 500);
   }

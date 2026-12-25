@@ -38,4 +38,4 @@ export type FakeOllama = {
   resume(): Promise<void>;
   close(): Promise<void>;
 };
-export function startFakeOllama(): Promise<FakeOllama>;
+export function startFakeOllama(options?: { port?: number }): Promise<FakeOllama>;
