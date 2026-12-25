@@ -94,6 +94,7 @@ describe("the npm package", () => {
     const here = ROOT.replace(/[/\\]$/, "");
     for (const f of files) {
       assert.ok(!/^\.env|\.(db|db-wal|db-shm|sqlite)$/.test(f.name), `${f.name} is in the package`);
+      assert.ok(!/\.(map|nft\.json|tsbuildinfo|log)$/.test(f.name), `${f.name}, of use only to who builds the app, is in the package`);
       const path = join(f.parentPath, f.name);
       assert.ok(!readFileSync(path).includes(here), `${path} names the folder it was built in`);
     }
@@ -103,12 +104,14 @@ describe("the npm package", () => {
     const text = readFileSync(join(prefix, "node_modules", "loam-ai", "THIRD_PARTY_LICENSES.md"), "utf8");
     // Carried as they are, built into the pages, inside Next, and the fonts.
     const carried = JSON.parse(readFileSync(join(prefix, "node_modules", "loam-ai", "package.json"), "utf8")).bundleDependencies;
-    for (const name of [...carried, "react-markdown", "highlight.js", "katex", "mermaid", "d3-shape", "tailwindcss", "ws", "Geist and Geist Mono"]) {
+    for (const name of [...carried, "react-markdown", "highlight.js", "katex", "mermaid", "d3-shape", "tailwindcss", "ws", "langium", "undici", "Geist and Geist Mono"]) {
       assert.ok(text.includes(`\n- ${name} `), `${name} isn't named`);
     }
     assert.match(text, /SIL OPEN FONT LICENSE Version 1\.1/);
     assert.match(text, /- elkjs [\d.]+: EPL-2\.0/);
     assert.match(text, /https:\/\/github\.com\/kieler\/elkjs/, "where the source of what is under the EPL can be had");
+    const epl = readFileSync(join(ROOT, "node_modules", "elkjs", "LICENSE.md"), "utf8").trim();
+    assert.ok(epl.includes("Eclipse Public License - v 2.0") && text.includes(epl), "the whole text of the EPL");
     assert.doesNotMatch(text.slice(0, text.indexOf("\n## ")), /GPL/, "nothing under the GPL or the LGPL");
   });
 

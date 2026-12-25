@@ -53,6 +53,8 @@ cpSync(join(ROOT, BUILD, "standalone"), OUT, { recursive: true });
 cpSync(join(ROOT, BUILD, "static"), join(OUT, BUILD, "static"), { recursive: true });
 if (existsSync(join(ROOT, "public"))) cpSync(join(ROOT, "public"), join(OUT, "public"), { recursive: true });
 for (const name of LEFT_OUT) rmSync(join(OUT, "node_modules", name), { recursive: true, force: true });
+// Only of use to whoever builds the app: source maps, and the lists of files each page was traced to.
+for (const file of readdirSync(OUT, { recursive: true })) if (/\.map$|\.nft\.json$/.test(file)) rmSync(join(OUT, file));
 // Next writes the folder it was built in into the server's settings, where nothing needs it at run time: it
 // would tell everyone the name of the user who made the package.
 for (const file of ["server.js", join(BUILD, "required-server-files.json")]) {
@@ -109,6 +111,7 @@ writeFileSync(
       bugs: { url: "https://github.com/fcarlucc/loam/issues" },
       bin: { loam: "bin/loam.cjs", [NAME]: "bin/loam.cjs" },
       engines: app.engines,
+      os: ["darwin", "linux"], // elsewhere npm says so, instead of installing what was never tried there
       files: ["bin", "scripts", "server.js", BUILD, "public", "SECURITY.md", "THIRD_PARTY_LICENSES.md"],
       dependencies: versions,
       bundleDependencies: bundled,
