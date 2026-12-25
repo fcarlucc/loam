@@ -131,7 +131,7 @@ const LOCK_FILE = "loam.lock";
 // so a crash can't leave it locked. The file itself stays (removing it would let a waiting program and a new
 // one both believe they hold it).
 function locked<T>(dir: string, timeoutMs: number, fn: () => T): T {
-  const lock = new DatabaseSync(path.join(dir, LOCK_FILE));
+  const lock = new DatabaseSync(path.join(dir, LOCK_FILE), { timeout: 5000 });
   try {
     lock.exec(`PRAGMA busy_timeout = ${Math.max(0, Math.floor(timeoutMs))}`);
     try {

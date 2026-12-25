@@ -33,6 +33,8 @@
     ".next-e2e/dev/types/**/*.ts",
     ".next-ui/types/**/*.ts",
     ".next-ui/dev/types/**/*.ts",
+    ".next-pack/types/**/*.ts",
+    ".next-pack/dev/types/**/*.ts",
     "**/*.mts"
   ],
   "exclude": ["node_modules"]

@@ -17,7 +17,9 @@
     "test:lifecycle": "node --test --test-concurrency=1 tests/e2e/lifecycle.test.mjs",
     "test:unit": "node --test --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"tests/unit/*.test.mjs\"",
     "test:ui": "playwright test",
-    "catalog": "node scripts/catalog.mjs"
+    "catalog": "node scripts/catalog.mjs",
+    "pack": "node scripts/pack.mjs",
+    "test:package": "node --test --test-concurrency=1 tests/package/package.test.mjs"
   },
   "dependencies": {
     "katex": "^0.16.47",

@@ -49,6 +49,32 @@ jobs:
       - run: npm run test:unit
       - run: npm run test:api
 
+  package:
+    # The npm package (`npm run pack`): built, installed into an empty folder with the network refused, started,
+    # and put through the same lifecycle tests as the launcher. Nothing is published.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, node: 24 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: ubuntu-latest, node: 22.16.0 } # the oldest version `engines` allows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run pack
+      - run: npm run test:package
+      - name: Lifecycle tests against the installed package
+        run: |
+          npm install --offline --no-audit --no-fund --prefix "$RUNNER_TEMP/loam" "$PWD"/dist/loam-ai-*.tgz
+          LOAM_TEST_LAUNCHER="$RUNNER_TEMP/loam/node_modules/loam-ai/bin/loam.cjs" npm run test:lifecycle
+
   test-ui:
     # Browser tests of the UI, against the app and a fake Ollama (see tests/ui).
     strategy:

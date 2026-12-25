@@ -29,6 +29,12 @@ const nextConfig: NextConfig = {
   // Only one `next dev` may use a build directory at a time. The end-to-end tests start their own
   // dev server in a separate one (OLLAMA_WRAP_DIST_DIR), so they can run while the app is open.
   ...(process.env.OLLAMA_WRAP_DIST_DIR ? { distDir: process.env.OLLAMA_WRAP_DIST_DIR } : {}),
+  // The package published to npm (`npm run pack`, see scripts/pack.mjs) carries the app already built, with
+  // only the files the server needs. The image library is left out: the app optimizes no image, and it is
+  // 28 MB of code compiled for one system.
+  ...(process.env.LOAM_STANDALONE
+    ? { output: "standalone" as const, outputFileTracingExcludes: { "/*": ["node_modules/sharp/**/*", "node_modules/@img/**/*"] } }
+    : {}),
 };
 
 export default nextConfig;

@@ -48,3 +48,7 @@ next-env.d.ts
 /.next-ui/
 /test-results/
 /playwright-report/
+
+# the npm package (npm run pack)
+/.next-pack/
+/dist/

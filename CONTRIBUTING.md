@@ -5,6 +5,8 @@ Thanks for helping. Issues and pull requests are welcome: bugs, features from th
 ## Setup
 
 Requirements: macOS or Linux, Node.js `^22.16.0 || >=24.0.0`, and Ollama (the official app, Homebrew's
+
+Requirements: macOS or Linux, Node.js 24 or later, or 22 from 22.16 on, and Ollama (the official app, Homebrew's
 `brew install ollama`, or the Linux installer).
 
 ```bash
@@ -48,6 +50,24 @@ The models Loam offers to download are in [`lib/catalog.json`](lib/catalog.json)
 
 A good catalog is short: a model earns its place by being the better choice for some computer or some use, and one that
 it replaces goes. The file ships with the app and is never fetched: a newer catalog comes with a newer release.
+
+### The npm package
+
+`npm run pack` builds the app and puts it together with the `loam` command as an npm package, in `dist/` (see
+`scripts/pack.mjs`). It publishes nothing. `npm run test:package` then installs that file into an empty folder with
+the network refused, and starts it. To put the installed command through the lifecycle tests too:
+
+```bash
+npm install --offline --prefix /tmp/loam-try "$PWD"/dist/loam-ai-*.tgz
+LOAM_TEST_LAUNCHER=/tmp/loam-try/node_modules/loam-ai/bin/loam.cjs npm run test:lifecycle
+```
+
+The package carries the licenses of everything in it (`THIRD_PARTY_LICENSES.md`, made by `scripts/licenses.mjs`). A new
+dependency whose license isn't on the list there, or that comes without its text, makes `npm run pack` fail: look at
+the license before adding it. Releases are described in [docs/RELEASING.md](docs/RELEASING.md).
+
+Started by hand, the package uses your real chats, as the published one will: set `LOAM_DATA_DIR` to a throwaway
+folder to try it.
 
 ## Ground rules
 

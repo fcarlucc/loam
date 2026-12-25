@@ -10,6 +10,11 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 export const DIST_DIR = ".next-e2e";
+// What starts the app: scripts/dev.mjs, or the `loam` command of an installed npm package when
+// LOAM_TEST_LAUNCHER names its file. It takes the same options, so the same lifecycle tests say whether the
+// package starts and stops Ollama as it should.
+export const PACKAGED = !!process.env.LOAM_TEST_LAUNCHER;
+export const LAUNCHER = process.env.LOAM_TEST_LAUNCHER || join(ROOT, "scripts/dev.mjs");
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -78,7 +83,7 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
   if (port === undefined) port = await freePort();
   const child = spawn(
     process.execPath,
-    [join(ROOT, "scripts/dev.mjs"), ...(manageOllama ? [] : ["--no-ollama"]), ...(port === null ? [] : ["-p", String(port)]), ...args],
+    [LAUNCHER, ...(manageOllama ? [] : ["--no-ollama"]), ...(port === null ? [] : ["-p", String(port)]), ...args],
     {
       cwd: ROOT,
       detached,

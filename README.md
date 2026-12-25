@@ -70,9 +70,10 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 
 ## Getting started
 
-Requirements: macOS or Linux, Node.js `^22.16.0 || >=24.0.0`, and at least one engine (see below).
+Requirements: macOS or Linux, Node.js 24 or later, or 22 from 22.16 on, and at least one engine (see below).
 
 ```bash
+git clone https://github.com/fcarlucc/loam.git && cd loam
 npm install
 npm run dev       # starts Ollama if it isn't running, and stops it when the app exits
 npm run dev:raw   # leaves Ollama alone: for the other engines, or an Ollama you look after yourself
@@ -83,6 +84,9 @@ on every push, but it has seen few real machines yet. Reports are welcome.
 
 Then open the address printed in the terminal (<http://localhost:3000>, or the next free port). For daily use,
 `npm run build && npm start` runs the faster production build on <http://127.0.0.1:3000>.
+
+A one-command install from npm (`npx loam-ai`) is ready but **not released yet**. How it will work, where your data is,
+how to back it up and how to move from a clone: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Engines
 

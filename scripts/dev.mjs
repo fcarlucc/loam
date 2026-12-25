@@ -1,29 +1,11 @@
-// Starts Ollama, then Next (reachable from this machine only).
-// On every exit (Ctrl+C, terminal closed, crash) it stops Ollama, if it is the one that started it; an Ollama
-// that was already running has its models unloaded instead. How depends on the install: see scripts/ollama.mjs.
-// With --no-ollama it only starts Next, leaving Ollama alone.
-import { spawn } from "node:child_process";
+// Starts Ollama, then Next (reachable from this machine only), and stops Ollama when Next ends: see
+// scripts/launch.mjs. With --no-ollama it only starts Next, leaving Ollama alone.
 import { createRequire } from "node:module";
-import { createOllama } from "./ollama.mjs";
+import { launch, log } from "./launch.mjs";
 import { freePort } from "./ports.mjs";
 
 const require = createRequire(import.meta.url);
-const OLLAMA_URL = process.env.OLLAMA_HOST_URL ?? "http://localhost:11434";
-
 const args = process.argv.slice(2).filter((a) => a !== "--no-ollama");
-
-// Once the terminal is gone, writing to it fails: that must never break the shutdown path.
-process.stdout.on("error", () => {});
-process.stderr.on("error", () => {});
-const log = (msg) => {
-  try {
-    console.log(`\x1b[35m[loam]\x1b[0m ${msg}`);
-  } catch {}
-};
-
-const ollama = await createOllama({ url: OLLAMA_URL, disabled: process.argv.includes("--no-ollama"), log });
-
-await ollama.start();
 
 // The port passed with -p / --port, if any.
 function portFromArgs() {
@@ -33,45 +15,19 @@ function portFromArgs() {
   return inline ? Number(inline.slice("--port=".length)) : undefined;
 }
 
-// Bind to localhost unless a hostname was passed explicitly: chats must not be reachable from the network.
-const hasHost = args.some((a) => a === "-H" || a === "--hostname" || a.startsWith("--hostname="));
-const extra = hasHost ? [] : ["-H", "127.0.0.1"];
-let port = portFromArgs();
-if (port === undefined) {
-  port = await freePort(Number(process.env.PORT) || 3000);
-  extra.push("-p", String(port));
-  log(`Open http://localhost:${port}`);
-}
-
-const nextBin = require.resolve("next/dist/bin/next");
-// Next.js would otherwise send anonymous usage data to Vercel: everything stays on this machine.
-const env = { ...process.env, NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED ?? "1", ...ollama.env() };
-// Next gets a process group of its own. `next dev` runs the server in a child process: if the CLI is killed
-// outright, that child lives on and keeps the port, and the group is how it is found and ended (see below).
-// The terminal's signals then reach this script only, which passes them on.
-const child = spawn(process.execPath, [nextBin, "dev", ...extra, ...args], { stdio: "inherit", env, detached: true });
-
-// Pass the signal on to Next and wait for it to exit, then stop Ollama.
-// `next dev` only shuts down cleanly on SIGINT/SIGTERM (on SIGHUP it dies and leaves its server
-// process running), so a closed terminal is passed on as SIGTERM. If Next doesn't stop within 5s, kill it.
-let shuttingDown = false;
-function shutdown(signal) {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  if (child.exitCode === null) {
-    child.kill(signal === "SIGHUP" ? "SIGTERM" : signal);
-    setTimeout(() => child.kill("SIGKILL"), 5000).unref();
-  }
-}
-for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => shutdown(sig));
-
-child.on("exit", (code) => {
-  // Killed by a signal (crash, kill -9) the CLI couldn't stop its server process: end what is left of its
-  // group. On any other exit it has already done so itself, and the group is empty.
-  try {
-    process.kill(-child.pid, "SIGKILL");
-  } catch {}
-  void ollama.stop().finally(() => process.exit(code ?? 0));
+await launch({
+  noOllama: process.argv.includes("--no-ollama"),
+  async server(env) {
+    // Bind to localhost unless a hostname was passed explicitly: chats must not be reachable from the network.
+    const hasHost = args.some((a) => a === "-H" || a === "--hostname" || a.startsWith("--hostname="));
+    const extra = hasHost ? [] : ["-H", "127.0.0.1"];
+    let port = portFromArgs();
+    if (port === undefined) {
+      port = await freePort(Number(process.env.PORT) || 3000);
+      extra.push("-p", String(port));
+      log(`Open http://localhost:${port}`);
+    }
+    const nextBin = require.resolve("next/dist/bin/next");
+    return { args: [nextBin, "dev", ...extra, ...args], options: { stdio: ["inherit", "inherit", "inherit"], env } };
+  },
 });
-// Should this script end any other way, Ollama is still stopped.
-process.on("exit", () => ollama.stopNow());
