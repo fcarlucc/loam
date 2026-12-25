@@ -110,6 +110,11 @@ manage their own models. Details in [docs/ENGINES.md](docs/ENGINES.md).
 | The `ollama` command, not running (Linux, or a Mac with the Ollama app closed) | `ollama serve` runs under Loam | it is ended, even if Loam is killed |
 | Already running (the Ollama app, the system service on Linux) | used as it is | left running, its models unloaded from memory |
 
+With Homebrew, Loam treats the service as its own: an Ollama that was already running is restarted when the app
+starts and **stopped when it exits**, so that no model is left in memory. If other programs on your Mac use that
+Ollama, start Loam with `npm run dev:raw` (nothing is touched) or `LOAM_OLLAMA=external npm run dev` (Ollama keeps
+running, only its models are unloaded).
+
 The sidebar's power switch is there in the first two cases. `LOAM_OLLAMA=brew`, `serve` or `external` picks a row
 yourself, and `LOAM_OLLAMA_BIN` says where the `ollama` command is when it isn't on the `PATH`. On Linux, models
 downloaded while the system service ran belong to that service: an `ollama serve` under Loam won't list them.
