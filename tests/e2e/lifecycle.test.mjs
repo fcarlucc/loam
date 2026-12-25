@@ -12,7 +12,7 @@ import net from "node:net";
 import { after, afterEach, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { findOllama } from "../../scripts/ollama.mjs";
-import { canConnect, exited, freePort, startApp, waitFor } from "./helpers/app.mjs";
+import { canConnect, exited, freePort, PACKAGED, startApp, waitFor } from "./helpers/app.mjs";
 import { startFakeOllama } from "./helpers/fake-ollama.mjs";
 import { apiClient } from "./helpers/http.mjs";
 
@@ -87,6 +87,7 @@ const flavours = [
     env: () => ({ LOAM_OLLAMA: "brew" }),
     stopped: (how) => assert.notEqual(brewOllamaStatus(), "started", `${how}: brew still lists the ollama service as started`),
     stopByHand: () => spawnSync("brew", ["services", "stop", "ollama"], { stdio: "ignore" }),
+    killable: true,
     startByHand: () => assert.equal(spawnSync("brew", ["services", "start", "ollama"], { stdio: "ignore" }).status, 0),
   },
   {
@@ -107,7 +108,7 @@ const flavours = [
       this.url = `http://127.0.0.1:${await freePort()}`;
     },
     env: () => ({ LOAM_OLLAMA_BIN: STAND_IN }), // the mode is worked out: a command, and nothing running
-    killable: true, // killing the launcher outright is only tried here: the real Ollama might be left running
+    killable: true,
   },
 ];
 
@@ -157,7 +158,10 @@ for (const flavour of flavours) {
       const app = await startManaged();
       await ollamaReady(app);
       assert.match(app.output, /Starting Ollama/);
-      assert.match(app.output, new RegExp(`Local:\\s+http://127\\.0\\.0\\.1:${app.port}`), "Next announces the loopback address");
+      // `next dev` names the address it listens on; the package's command says where to open the app (that it
+      // listens on the loopback only is checked in tests/package).
+      if (PACKAGED) await waitFor(() => app.output.includes(`Open http://127.0.0.1:${app.port}`), { what: `the address to be announced\n${app.output}` });
+      else assert.match(app.output, new RegExp(`Local:\\s+http://127\\.0\\.0\\.1:${app.port}`), "Next announces the loopback address");
       if (flavour.mode === "brew") assert.equal(brewOllamaStatus(), "started");
       const api = apiClient(app.url);
       const status = await api.json("/api/ollama/status");
@@ -218,7 +222,9 @@ for (const flavour of flavours) {
       if (skipReason) return t.skip(skipReason);
       const app = await startManaged();
       await ollamaReady(app);
-      const next = app.tree.find((pid) => /next[/\\]dist[/\\]bin[/\\]next/.test(commandOf(pid)));
+      // The app's server: the next CLI under dev.mjs; under the package's command the built server, which
+      // renames its process.
+      const next = app.tree.find((pid) => (PACKAGED ? /^next-server|[/\\]server\.js$/ : /next[/\\]dist[/\\]bin[/\\]next/).test(commandOf(pid)));
       assert.ok(next, "the next CLI runs under dev.mjs");
       process.kill(next, "SIGKILL");
       await expectAllStopped(app, "next crashed");
@@ -232,7 +238,7 @@ for (const flavour of flavours) {
       await once(blocker, "listening");
       try {
         const app = await startManaged({ port: null, env: { PORT: String(taken) } });
-        const match = await waitFor(() => /Open http:\/\/localhost:(\d+)/.exec(app.output), { what: `dev.mjs to announce its port\n${app.output}` });
+        const match = await waitFor(() => /Open http:\/\/(?:localhost|127\.0\.0\.1):(\d+)/.exec(app.output), { what: `dev.mjs to announce its port\n${app.output}` });
         app.port = Number(match[1]);
         // A later one, among those the launcher tries. Which one exactly is the business of the unit tests
         // (tests/unit/ports.test.mjs): here the next port may be in use by the system.
@@ -260,15 +266,20 @@ for (const flavour of flavours) {
 
     it("if the launcher itself is killed, Ollama is still stopped", LONG, async (t) => {
       if (skipReason) return t.skip(skipReason);
-      if (!flavour.killable) return t.skip("only tried with the stand-in command");
+      if (!flavour.killable) return t.skip("the stand-in command shows the same");
       const app = await startManaged();
       await ollamaReady(app);
       const ollamaPids = app.tree.filter((pid) => /ollama-keeper\.mjs|fake-ollama-bin\.mjs/.test(commandOf(pid)));
-      assert.ok(ollamaPids.length >= 2, "the keeper and Ollama run under dev.mjs");
+      if (flavour.mode === "serve") assert.ok(ollamaPids.length >= 2, "the keeper and Ollama run under dev.mjs");
+      const serverPids = app.tree.filter((pid) => !ollamaPids.includes(pid));
+      assert.ok(serverPids.length >= 1, "and so does the app's server");
       process.kill(app.child.pid, "SIGKILL"); // no handler runs: nothing in dev.mjs can stop Ollama now
-      await waitFor(async () => !(await up(flavour.url)), { timeout: 15_000, what: "Ollama to stop after the launcher was killed" });
+      await waitFor(async () => !(await up(flavour.url)), { timeout: 30_000, what: "Ollama to stop after the launcher was killed" });
+      if (flavour.stopped) await waitFor(() => brewOllamaStatus() !== "started", { timeout: 15_000, what: "brew to list the service as stopped" });
       await waitFor(() => ollamaPids.every((pid) => !alive(pid)), { timeout: 10_000, what: "the keeper and Ollama to exit" });
-      // Next is left running by a kill like this one: afterEach ends it.
+      // The app's server isn't left alone either, holding the port and the database.
+      await waitFor(() => serverPids.every((pid) => !alive(pid)), { timeout: 15_000, what: "the app's server to exit" });
+      assert.equal(await canConnect("127.0.0.1", app.port), false, "the port is free again");
     });
   });
 }

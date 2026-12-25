@@ -201,14 +201,14 @@ for (const [name, schema] of [["a new database", null], ["an old one", FIRST]]) 
     for (let round = 0; round < 6; round++) {
       const folder = await mkdtemp(join(dir, "together-"));
       if (schema) {
-        const old = open(join(folder, "app.db"));
+        const old = open(join(folder, "loam.db"));
         old.exec(schema);
         old.close();
       }
       const startAt = Date.now() + 700;
       const errors = await Promise.all(
         Array.from({ length: 8 }, async () => {
-          const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", CHILD, join(folder, "app.db"), String(startAt)], { stdio: ["ignore", "ignore", "pipe"] });
+          const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", CHILD, folder, String(startAt)], { stdio: ["ignore", "ignore", "pipe"] });
           let err = "";
           child.stderr.on("data", (d) => (err += d));
           const [code] = await once(child, "close");
@@ -216,7 +216,7 @@ for (const [name, schema] of [["a new database", null], ["an old one", FIRST]]) 
         }),
       );
       assert.deepEqual(errors.filter(Boolean), [], `round ${round}`);
-      const db = open(join(folder, "app.db"));
+      const db = open(join(folder, "loam.db"));
       assert.equal(schemaVersion(db), SCHEMA_VERSION);
       db.close();
     }

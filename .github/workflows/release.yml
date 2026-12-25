@@ -1,0 +1,154 @@
+name: Release
+
+# Publishes the npm package. Only ever started by hand (Actions, Release, Run workflow), and by default it is a
+# rehearsal: everything is checked and the package is built, nothing is published. See docs/RELEASING.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release, as in package.json (1.2.3)
+        required: true
+        type: string
+      publish:
+        description: Publish it to npm. Left off, this is a rehearsal.
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+# One at a time, and one that has begun is never cut short.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # The branch, the version, the changelog, and that neither the tag nor the npm version exists.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/release-check.mjs
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_REF: ${{ github.ref }}
+
+  verify:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        node: [22.16.0, 24] # the oldest version `engines` allows, and the current one
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # No cache, here or below: what is published must not depend on what another workflow left in one.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run test:api
+      - run: npm run pack
+      - run: npm run test:package
+
+  build:
+    # The one file that may be published. It is tested itself, not only others built the same way.
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      sha256: ${{ steps.sum.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run pack
+      - run: npm run test:package
+      - name: Checksum
+        id: sum
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          cd dist
+          sha256sum "loam-ai-$VERSION.tgz" | tee "loam-ai-$VERSION.tgz.sha256"
+          echo "sha256=$(cut -d ' ' -f 1 "loam-ai-$VERSION.tgz.sha256")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: |
+            dist/loam-ai-*.tgz
+            dist/loam-ai-*.tgz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    # Waits for the approval of a reviewer of the npm-release environment. That protection is set up by hand:
+    # GitHub creates a missing environment by itself, with none.
+    if: ${{ inputs.publish }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-release
+    # npm knows this workflow by its GitHub identity (trusted publishing): there is no token to keep or to steal.
+    # None of the repository's code runs here, only npm, on the file built above.
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+      - name: The file is the one that was tested
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          test -n "$SHA256"
+          echo "$SHA256  loam-ai-$VERSION.tgz" | sha256sum --check --strict
+      - name: The version is still free
+        # The approval may have come days after the first check.
+        env:
+          VERSION: ${{ inputs.version }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          status=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "https://registry.npmjs.org/loam-ai/$VERSION")
+          if [ "$status" != 404 ]; then
+            echo "npm answered $status for loam-ai $VERSION: only 404, not published yet, will do."
+            exit 1
+          fi
+          found=0
+          git ls-remote --exit-code --tags "https://github.com/$REPOSITORY.git" "refs/tags/v$VERSION" || found=$?
+          if [ "$found" != 2 ]; then
+            echo "The tag v$VERSION exists, or couldn't be looked up (git ended with $found)."
+            exit 1
+          fi
+      - name: npm is recent enough for trusted publishing
+        run: |
+          node -e '
+            const [major, minor, patch] = process.argv[1].split(".").map(Number);
+            if (major < 11 || (major === 11 && (minor < 5 || (minor === 5 && patch < 1)))) throw new Error("npm 11.5.1 or later is needed");
+          ' "$(npm --version)"
+      - name: Publish
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm publish "./loam-ai-$VERSION.tgz" --access public --provenance --ignore-scripts

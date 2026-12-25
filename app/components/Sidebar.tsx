@@ -143,6 +143,7 @@ export function Sidebar({
   engines,
   enginesLoaded,
   chats,
+  chatsError,
   activeId,
   onNewChat,
   onSelect,
@@ -159,6 +160,7 @@ export function Sidebar({
   engines: EngineModels[];
   enginesLoaded: boolean;
   chats: ChatSummary[];
+  chatsError: string | null;
   activeId: number | null;
   onNewChat: () => void;
   onSelect: (id: number) => void;
@@ -193,6 +195,11 @@ export function Sidebar({
       <nav aria-label="Saved chats" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         {search.active ? (
           <SearchResults hits={search.hits} onOpen={onOpenResult} />
+        ) : chatsError && chats.length === 0 ? (
+          <div role="alert" className="px-3 py-6 text-sm">
+            <p className="font-medium text-danger">Your chats can&apos;t be opened.</p>
+            <p className="mt-1 break-words text-xs text-muted">{chatsError}</p>
+          </div>
         ) : chats.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted">
             <ChatIcon width={22} height={22} />

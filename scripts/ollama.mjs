@@ -10,13 +10,14 @@
 // The mode is chosen by looking at the machine; LOAM_OLLAMA=brew|serve|external forces one, and
 // LOAM_OLLAMA_BIN names the `ollama` command when it isn't on the PATH.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const KEEPER = fileURLToPath(new URL("./ollama-keeper.mjs", import.meta.url));
+const WATCH = fileURLToPath(new URL("./ollama-watch.mjs", import.meta.url));
 const UNLOAD = fileURLToPath(new URL("./ollama-unload.mjs", import.meta.url));
 const FORCED = ["brew", "serve", "external"];
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -84,6 +85,41 @@ export async function isUp(url) {
 
 const exited = (child) => child.exitCode !== null || child.signalCode !== null;
 
+// Signalling 0 only asks. A process of another user is none of ours either.
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Every launcher that uses Homebrew's service leaves a file here named after its watcher and itself:
+// loam-watch-<watcher's pid>-<launcher's pid>.
+const watchFile = (dir, watcher, launcher) => join(dir, `loam-watch-${watcher}-${launcher}`);
+
+// Waits for the watchers whose launcher is gone: they are stopping the service, and a service started now would be
+// stopped by them a moment later. One whose launcher still runs is left alone, and so is one that takes longer
+// than `timeout` (its number may by now belong to another program). Files left by a crash are cleared.
+export async function earlierWatchers({ dir = os.tmpdir(), timeout = 20_000, every = 100, isAlive = alive, onWait = () => {} } = {}) {
+  const pending = () =>
+    readdirSync(dir).filter((name) => {
+      const match = /^loam-watch-(\d+)-(\d+)$/.exec(name);
+      if (!match) return false;
+      if (isAlive(Number(match[1]))) return !isAlive(Number(match[2]));
+      rmSync(join(dir, name), { force: true });
+      return false;
+    });
+  const deadline = Date.now() + timeout;
+  try {
+    for (let first = true; pending().length && Date.now() < deadline; first = false) {
+      if (first) onWait();
+      await new Promise((r) => setTimeout(r, every));
+    }
+  } catch {} // a folder that can't be read must not keep the app from starting
+}
+
 // Sets up Ollama for one run of the launcher. `log` prints a line for the user.
 export async function createOllama({ url, disabled, log }) {
   const forcedRaw = process.env.LOAM_OLLAMA?.trim().toLowerCase();
@@ -96,6 +132,7 @@ export async function createOllama({ url, disabled, log }) {
   const mode = chooseMode({ disabled, forced, url, brew, up: disabled || forced ? false : await isUp(url), bin });
 
   let keeper = null; // the process that runs `ollama serve`
+  let watch = null; // brew mode: the process that stops the service if this one is killed outright
   let control = null; // { server, dir, path }: how the app asks for a start or a stop
   let done = false; // stopped for good: the launcher is exiting
 
@@ -168,6 +205,15 @@ export async function createOllama({ url, disabled, log }) {
 
   async function start() {
     if (mode === "brew") {
+      await earlierWatchers({ onWait: () => log("Waiting for the Ollama of the previous session to stop…") });
+      // The file is named after the watcher, which therefore can't be told its name in advance.
+      watch = spawn(process.execPath, [WATCH, os.tmpdir(), String(process.pid)], { stdio: ["pipe", "ignore", "ignore"], detached: true });
+      watch.on("error", () => {});
+      watch.stdin.on("error", () => {});
+      try {
+        if (watch.pid) writeFileSync(watchFile(os.tmpdir(), watch.pid, process.pid), "", { flag: "wx", mode: 0o600 });
+      } catch {}
+      watch.unref();
       if (await isUp(url)) log("Ollama was already running (maybe left over from a previous session): restarting it.");
       log("Starting Ollama…");
       if (!brewService("restart")) log("Could not start Ollama via brew: the app will start anyway, use the button in the UI.");
@@ -215,7 +261,9 @@ export async function createOllama({ url, disabled, log }) {
     done = true;
     if (mode === "brew") {
       // Silent on purpose: brew aborts if it can't print to a closed terminal.
-      log(brewService("stop", "ignore") ? "Ollama stopped." : "Could not stop Ollama: run `brew services stop ollama`.");
+      const stopped = brewService("stop", "ignore");
+      log(stopped ? "Ollama stopped." : "Could not stop Ollama: run `brew services stop ollama`.");
+      watch?.stdin.end(stopped ? "done\n" : ""); // without it, it tries once more: a new launcher waits for it
     } else if (mode === "serve") {
       log((await endServe()) ? "Ollama stopped." : "Could not stop Ollama: end the `ollama serve` process by hand.");
     } else if (mode === "external") {
@@ -228,8 +276,9 @@ export async function createOllama({ url, disabled, log }) {
   function stopNow() {
     if (done) return;
     done = true;
-    if (mode === "brew") brewService("stop", "ignore");
-    else if (mode === "serve") keeper?.kill("SIGTERM");
+    if (mode === "brew") {
+      if (brewService("stop", "ignore")) watch?.stdin.write("done\n"); // or the watcher would stop it a second time
+    } else if (mode === "serve") keeper?.kill("SIGTERM");
     else if (mode === "external") unload();
     cleanup();
   }
