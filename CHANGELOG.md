@@ -41,6 +41,8 @@ things work.
   connection that nothing answers on).
 - **Accessibility**: readable colours in the light theme, code blocks, tables and the usage chart reachable from the
   keyboard, and a heading on every page.
+- **The benchmark's reading speed** is right on every run, not only the first. Earlier results are kept and marked;
+  what is measured, and how, is written in [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
 
 ## [0.1.0] - 2026-11-02
 

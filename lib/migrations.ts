@@ -21,6 +21,13 @@ export const MIGRATIONS: Migration[] = [
   // be at any of the schemas the app has had, so this one step looks at what is there and adds what is missing
   // (hasColumn / addColumn). It can run on any of them, any number of times. It is frozen: nothing is added here.
   { version: 1, name: "baseline", up: baseline, ownTransactions: true },
+  // How a benchmark was measured (PROTOCOL in lib/benchmark.ts): everything saved before this was protocol 1.
+  // `details` is for what a protocol records beyond the columns there are, as JSON.
+  {
+    version: 2,
+    name: "benchmark protocol",
+    up: (conn) => conn.exec("ALTER TABLE benchmarks ADD COLUMN protocol INTEGER NOT NULL DEFAULT 1; ALTER TABLE benchmarks ADD COLUMN details TEXT"),
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
@@ -53,7 +60,10 @@ export function migrate(conn: DatabaseSync, migrations: Migration[] = MIGRATIONS
     if (migration.version <= schemaVersion(conn)) continue;
     if (migration.ownTransactions) {
       migration.up(conn);
-      conn.exec(`PRAGMA user_version = ${migration.version}`);
+      // Never back: another copy of the app may have run the next migrations meanwhile, and they would run twice.
+      conn.exec("BEGIN IMMEDIATE");
+      if (migration.version > schemaVersion(conn)) conn.exec(`PRAGMA user_version = ${migration.version}`);
+      conn.exec("COMMIT");
       continue;
     }
     // IMMEDIATE takes the write lock first: two processes opening the same file can't both run the migration.

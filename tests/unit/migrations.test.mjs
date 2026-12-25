@@ -91,8 +91,9 @@ test("whatever schema a database started from, it ends with the same one", () =>
 
 test("a database that was up to date before versions existed just gets its number", () => {
   const path = file();
+  const baseline = MIGRATIONS.slice(0, 1); // what the schema was then
   let db = open(path);
-  migrate(db);
+  migrate(db, baseline);
   db.exec("PRAGMA user_version = 0"); // as every database was before this change
   db.exec(`INSERT INTO chats (id, title, model, created_at, updated_at, engine) VALUES (1, 'Kept', 'm', 1, 1, 'lmstudio')`);
   db.exec(`INSERT INTO messages (id, chat_id, role, content, created_at, model, engine, summary) VALUES (1, 1, 'assistant', 'hello', 1, 'm', 'lmstudio', 'sum')`);
@@ -100,8 +101,8 @@ test("a database that was up to date before versions existed just gets its numbe
   db.close();
 
   db = open(path);
-  migrate(db);
-  assert.equal(schemaVersion(db), SCHEMA_VERSION);
+  migrate(db, baseline);
+  assert.equal(schemaVersion(db), 1);
   assert.deepEqual({ chats: all(db, "SELECT * FROM chats"), messages: all(db, "SELECT * FROM messages"), shape: shape(db) }, before);
   db.close();
 });
@@ -165,5 +166,27 @@ test("a database from a newer version of the app is refused, untouched", () => {
   assert.throws(() => migrate(db), /written by a newer version of Loam/);
   assert.equal(schemaVersion(db), SCHEMA_VERSION + 5);
   assert.deepEqual(shape(db), before);
+  db.close();
+});
+
+test("2: benchmarks saved before protocols had a number are kept, as protocol 1", () => {
+  const db = open();
+  migrate(db, MIGRATIONS.slice(0, 1));
+  db.exec("INSERT INTO benchmarks (engine, model, created_at, cold, tokens, tokens_per_second, prompt_per_second, load_ms, total_ms) VALUES ('ollama', 'm', 5, 0, 300, 41.5, 900, 12, 7000)");
+  migrate(db, MIGRATIONS.slice(0, 2));
+  assert.deepEqual(all(db, "SELECT model, created_at, tokens_per_second, prompt_per_second, protocol, details FROM benchmarks").map((r) => ({ ...r })), [
+    { model: "m", created_at: 5, tokens_per_second: 41.5, prompt_per_second: 900, protocol: 1, details: null },
+  ]);
+  db.close();
+});
+
+test("a slow first migration never takes the version back past what another copy of the app has done", () => {
+  const db = open();
+  const meanwhile = [
+    { version: 1, name: "slow", ownTransactions: true, up: (conn) => conn.exec("PRAGMA user_version = 2") }, // the other copy got here first
+    { version: 2, name: "once", up: () => assert.fail("ran twice") },
+  ];
+  migrate(db, meanwhile);
+  assert.equal(schemaVersion(db), 2);
   db.close();
 });

@@ -150,4 +150,5 @@ export type BenchmarkResult = {
   promptPerSecond: number; // reading speed
   loadMs: number;
   totalMs: number;
+  protocol: number; // how it was measured (see lib/benchmark.ts)
 };

@@ -408,17 +408,17 @@ export function getUsage(): Usage {
 export function addBenchmark(r: Omit<BenchmarkResult, "id" | "createdAt">) {
   db()
     .prepare(
-      `INSERT INTO benchmarks (engine, model, created_at, cold, tokens, tokens_per_second, prompt_per_second, load_ms, total_ms)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO benchmarks (engine, model, created_at, cold, tokens, tokens_per_second, prompt_per_second, load_ms, total_ms, protocol)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(r.engine, r.model, Date.now(), r.cold ? 1 : 0, r.tokens, r.tokensPerSecond, r.promptPerSecond, r.loadMs, r.totalMs);
+    .run(r.engine, r.model, Date.now(), r.cold ? 1 : 0, r.tokens, r.tokensPerSecond, r.promptPerSecond, r.loadMs, r.totalMs, r.protocol);
 }
 
 export function listBenchmarks(): BenchmarkResult[] {
   const rows = db()
     .prepare(
       `SELECT id, engine, model, created_at AS createdAt, cold, tokens, tokens_per_second AS tokensPerSecond,
-              prompt_per_second AS promptPerSecond, load_ms AS loadMs, total_ms AS totalMs
+              prompt_per_second AS promptPerSecond, load_ms AS loadMs, total_ms AS totalMs, protocol
          FROM benchmarks ORDER BY id DESC`,
     )
     .all() as (Omit<BenchmarkResult, "cold"> & { cold: number })[];
