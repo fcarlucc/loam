@@ -45,6 +45,9 @@ browser saw (`npx playwright show-report`). To watch them run: `npx playwright t
   the shared chat suite.
 - **A change to the UI keeps `npm run test:ui` green**, and a new flow gets a test in `tests/ui`. Target elements by
   their role and accessible name; add a `data-testid` only where there is no such name.
+- **A change to the database is a new migration** at the end of `MIGRATIONS` in `lib/migrations.ts`, with a test in
+  `tests/unit/migrations.test.mjs` that starts from a database at the version before it. Never edit a migration
+  that has shipped.
 - **Never use real chats** in tests, screenshots or bug reports. Tests use a throwaway database
   (`OLLAMA_WRAP_DATA_DIR`).
 - Keep pull requests small and focused, with a short description of what changes for the user.
