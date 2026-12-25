@@ -40,6 +40,7 @@ export async function POST(request: Request) {
       const send = (event: ChatEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       try {
         for await (const event of events) {
+          if (event.type === "thinking") send({ type: "thinking", text: event.text });
           if (event.type === "content") send({ type: "delta", text: event.text });
           if (event.type === "done") send({ type: "done", stats: event.stats });
         }

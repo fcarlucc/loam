@@ -57,6 +57,12 @@ export function settingsSuite(env) {
       assert.deepEqual(env.ollama.lastChat().body.options, { temperature: 0.1 });
       assert.deepEqual(env.db.counts(), before, "compare must not save anything");
 
+      // A reasoning model's thoughts come too, before the answer, so the page can say it is thinking.
+      const thought = await readEvents(await env.api.post("/api/compare", { model: "thinker:latest", content: "Why?" }));
+      assert.equal(thought.thinking, "Thinking about: Why?");
+      assert.ok(thought.types.indexOf("thinking") < thought.types.indexOf("delta"), "thoughts come before the answer");
+      assert.deepEqual(env.db.counts(), before, "compare must not save anything");
+
       for (const [name, body, status] of [
         ["bad model", { model: "bad name!", content: "x" }, 400],
         ["no model", { content: "x" }, 400],

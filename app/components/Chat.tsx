@@ -1224,10 +1224,11 @@ function EditMessage({
   );
 }
 
-export function TypingDots() {
+// `silent` is for a place that already says in words what the model is doing: the dots are then only decoration.
+export function TypingDots({ silent = false }: { silent?: boolean }) {
   return (
-    <span role="status" className="inline-flex gap-1 align-middle">
-      <span className="sr-only">The model is thinking…</span>
+    <span role={silent ? undefined : "status"} aria-hidden={silent || undefined} className="inline-flex gap-1 align-middle">
+      {!silent && <span className="sr-only">The model is thinking…</span>}
       {[0, 1, 2].map((i) => (
         <span
           key={i}
