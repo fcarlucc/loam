@@ -4,8 +4,8 @@
 // With --no-ollama it only starts Next, leaving Ollama alone.
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import net from "node:net";
 import { createOllama } from "./ollama.mjs";
+import { freePort } from "./ports.mjs";
 
 const require = createRequire(import.meta.url);
 const OLLAMA_URL = process.env.OLLAMA_HOST_URL ?? "http://localhost:11434";
@@ -22,36 +22,6 @@ const log = (msg) => {
 };
 
 const ollama = await createOllama({ url: OLLAMA_URL, disabled: process.argv.includes("--no-ollama"), log });
-
-// Something already answers on this port, on IPv4 or IPv6 localhost.
-function portTaken(port) {
-  const probe = (host) =>
-    new Promise((resolve) => {
-      const socket = net.connect({ port, host });
-      const done = (taken) => {
-        socket.destroy();
-        resolve(taken);
-      };
-      socket.setTimeout(500, () => done(false));
-      socket.once("connect", () => done(true));
-      socket.once("error", () => done(false));
-    });
-  // A port can also be held by something that accepts no connection (the local end of a connection going out,
-  // on Linux): nothing answers there, yet Next could not listen on it. So try to listen, too.
-  const bindable = new Promise((resolve) => {
-    const server = net.createServer();
-    server.once("error", () => resolve(false));
-    server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
-  });
-  return Promise.all([probe("127.0.0.1"), probe("::1"), bindable]).then(([v4, v6, free]) => v4 || v6 || !free);
-}
-
-// Next only checks the address it binds to (127.0.0.1), so a server on the same port elsewhere
-// (e.g. another dev server on *:3000) would keep answering http://localhost. Pick a port nobody uses.
-async function freePort(start) {
-  for (let port = start; port < start + 50; port++) if (!(await portTaken(port))) return port;
-  return start;
-}
 
 await ollama.start();
 
