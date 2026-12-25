@@ -103,6 +103,13 @@ reading speed. An older version doesn't say it, and there the reading speed of s
 - Quick is one run. The same computer can be half as fast when something else is using it.
 - Which number a run had can change a word of the answer, and so how many tokens it has; the speed is per token.
 
+## Sharing a result
+
+**Share…** on the Benchmark tab makes a card of the latest results: a picture (PNG), JSON or Markdown. It is made in the
+page and saved where you choose; Loam sends it nowhere. It holds the models, the engine and its version, the figures, the
+protocol and the day. The computer's chip, memory and graphics card are added only if you tick the box. User name, host
+name, file paths and chats never are.
+
 ## Earlier results
 
 **Protocol 1**, up to version 0.1, had the same prompt and settings without the first line. Its generation speed, load
