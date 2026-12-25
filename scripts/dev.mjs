@@ -1,6 +1,7 @@
 // Starts Ollama, then Next (reachable from this machine only).
 // On every exit (Ctrl+C, terminal closed, crash) it stops Ollama.
-// With --no-ollama it only starts Next, leaving Ollama alone.
+// With --no-ollama it only starts Next, leaving Ollama alone. So it does off macOS, for now: Ollama is
+// started and stopped through Homebrew's service.
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import net from "node:net";
@@ -9,7 +10,8 @@ const require = createRequire(import.meta.url);
 const OLLAMA_URL = process.env.OLLAMA_HOST_URL ?? "http://localhost:11434";
 
 const args = process.argv.slice(2).filter((a) => a !== "--no-ollama");
-const manageOllama = !process.argv.includes("--no-ollama");
+const wantsOllama = !process.argv.includes("--no-ollama");
+const manageOllama = wantsOllama && process.platform === "darwin";
 
 // Once the terminal is gone, writing to it fails: that must never break the shutdown path.
 process.stdout.on("error", () => {});
@@ -65,6 +67,9 @@ async function freePort(start) {
   return start;
 }
 
+if (wantsOllama && !manageOllama) {
+  log("Starting and stopping Ollama isn't supported on this system yet: the app uses the Ollama that is already running.");
+}
 if (manageOllama) {
   if (await isUp()) log("Ollama was already running (maybe left over from a previous session): restarting it.");
   log("Starting Ollama…");
@@ -91,23 +96,15 @@ if (port === undefined) {
   log(`Open http://localhost:${port}`);
 }
 
-// Next's server processes still listening on our port. `next dev` runs the server in a child process of
-// its own: if the CLI is killed outright, that child lives on and keeps the port.
-function nextServersOnPort() {
-  const lsof = spawnSync("lsof", ["-nP", "-ti", `tcp:${port}`, "-sTCP:LISTEN"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  return (lsof.stdout ?? "")
-    .split("\n")
-    .map(Number)
-    .filter((pid) => pid > 0 && pid !== process.pid)
-    .filter((pid) => /next-server/.test(spawnSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" }).stdout ?? ""));
-}
-
 const nextBin = require.resolve("next/dist/bin/next");
 // Next.js would otherwise send anonymous usage data to Vercel: everything stays on this machine.
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: process.env.NEXT_TELEMETRY_DISABLED ?? "1" };
-const child = spawn(process.execPath, [nextBin, "dev", ...extra, ...args], { stdio: "inherit", env });
+// Next gets a process group of its own. `next dev` runs the server in a child process: if the CLI is killed
+// outright, that child lives on and keeps the port, and the group is how it is found and ended (see below).
+// The terminal's signals then reach this script only, which passes them on.
+const child = spawn(process.execPath, [nextBin, "dev", ...extra, ...args], { stdio: "inherit", env, detached: true });
 
-// The terminal sends SIGINT to Next too: wait for it to exit, then stop Ollama.
+// Pass the signal on to Next and wait for it to exit, then stop Ollama.
 // `next dev` only shuts down cleanly on SIGINT/SIGTERM (on SIGHUP it dies and leaves its server
 // process running), so a closed terminal is passed on as SIGTERM. If Next doesn't stop within 5s, kill it.
 let shuttingDown = false;
@@ -121,16 +118,12 @@ function shutdown(signal) {
 }
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => shutdown(sig));
 
-child.on("exit", (code, signal) => {
-  // Killed by a signal (crash, kill -9, terminal gone) the CLI couldn't stop its server process: do it here.
-  // On any other exit it has already done so itself.
-  if (signal !== null) {
-    for (const pid of nextServersOnPort()) {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {}
-    }
-  }
+child.on("exit", (code) => {
+  // Killed by a signal (crash, kill -9) the CLI couldn't stop its server process: end what is left of its
+  // group. On any other exit it has already done so itself, and the group is empty.
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {}
   stopOllama();
   process.exit(code ?? 0);
 });

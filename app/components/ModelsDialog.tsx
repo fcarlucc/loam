@@ -6,7 +6,7 @@ import { formatBytes, formatTokens, formatUnload } from "@/lib/format";
 import { KEEP_ALIVE_CHOICES } from "@/lib/settings";
 import type { EngineModels, InstalledModel, LoadedModel, ModelInfo } from "@/lib/types";
 import { TrashIcon, XIcon } from "./icons";
-import { memoryGb, useSystemInfo } from "./useSystemInfo";
+import { machineName, memoryGb, useSystemInfo } from "./useSystemInfo";
 
 const buttonClass =
   "rounded-lg border border-border px-2.5 py-1 text-xs transition-colors hover:border-accent disabled:opacity-40";
@@ -165,7 +165,7 @@ export function ModelsDialog({ engine, onClose, onModelsChanged }: { engine: Eng
             </h3>
             {system && (
               <p className="text-xs text-muted">
-                This Mac: {system.chip ? `${system.chip}, ` : ""}
+                This {machineName(system)}: {system.chip ? `${system.chip}, ` : ""}
                 {memoryGb(system)} GB of memory, of which about {Math.round(modelBudgetGb(memoryGb(system)))} GB can hold models.
               </p>
             )}

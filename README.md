@@ -5,14 +5,14 @@
 <h1 align="center">Loam</h1>
 
 <p align="center">
-  <strong>Chat client for Local Offline AI Models, on macOS.</strong><br>
+  <strong>Chat client for Local Offline AI Models, on macOS and Linux.</strong><br>
   One interface for Ollama, LM Studio, llama.cpp and MLX.
 </p>
 
 <p align="center">
   <a href="https://github.com/fcarlucc/loam/actions/workflows/ci.yml"><img src="https://github.com/fcarlucc/loam/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey" alt="macOS and Linux">
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 Loam is a chat app for the AI models that run on your own computer. It works with [Ollama](https://ollama.com) out
 of the box, and with LM Studio, llama.cpp, MLX or any other local server that speaks the OpenAI chat API. No account,
-no cloud, no telemetry: everything lives on your Mac.
+no cloud, no telemetry: everything lives on your machine.
 
 ## Why
 
@@ -57,7 +57,7 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 
 **Models**
 - Every local engine in one place: the model picker groups models by engine, and the sidebar shows which are running
-- One-click download of popular Ollama models, labelled by how well they fit your Mac's memory
+- One-click download of popular Ollama models, labelled by how well they fit your computer's memory
 - See what's loaded in memory and free it; start and stop Ollama from the sidebar
 - Two models side by side on the same prompt, to help you pick one
 
@@ -69,13 +69,17 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 
 ## Getting started
 
-Requirements: macOS, Node.js `^22.13.0 || >=23.4.0`, and at least one engine (see below).
+Requirements: macOS or Linux, Node.js `^22.13.0 || >=23.4.0`, and at least one engine (see below).
 
 ```bash
 npm install
-npm run dev       # with Homebrew's Ollama: starts it, and stops it when the app exits
-npm run dev:raw   # with the Ollama app, or any engine that is already running
+npm run dev       # on a Mac with Homebrew's Ollama: starts it, and stops it when the app exits
+npm run dev:raw   # with the Ollama app, on Linux, or with any engine that is already running
 ```
+
+Linux support is new and still experimental ([#26](https://github.com/fcarlucc/loam/issues/26)): the tests run there
+on every push, but Loam doesn't start or stop Ollama for you yet, and the "fits your memory" labels don't know about
+a separate graphics card.
 
 Then open the address printed in the terminal (<http://localhost:3000>, or the next free port). For daily use,
 `npm run build && npm start` runs the faster production build on <http://127.0.0.1:3000>.
@@ -88,10 +92,10 @@ check the URL and press **Test connection**.
 
 | Engine | Start it with | Preset URL |
 | --- | --- | --- |
-| [Ollama](https://ollama.com) | the Ollama app, or `brew install ollama` | `http://localhost:11434` |
+| [Ollama](https://ollama.com) | the Ollama app, `brew install ollama`, or its Linux installer | `http://localhost:11434` |
 | [LM Studio](https://lmstudio.ai) | Developer tab, "Start server" | `http://127.0.0.1:1234/v1` |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | `llama-server -m model.gguf` | `http://127.0.0.1:8080/v1` |
-| [MLX](https://github.com/ml-explore/mlx-lm) | `mlx_lm.server --model …` | `http://127.0.0.1:8080/v1` |
+| [MLX](https://github.com/ml-explore/mlx-lm) (Macs only) | `mlx_lm.server --model …` | `http://127.0.0.1:8080/v1` |
 | Anything else | a server with the OpenAI chat API | its base URL, usually ending in `/v1` |
 
 Chatting works the same everywhere. Downloading, deleting and unloading models are Ollama only; the other servers
@@ -114,11 +118,11 @@ SQLite keeps recent changes in `ollama-wrap.db-wal` next to the database, so the
 
 ## Roadmap
 
-- **v0.2 · Easy install**: works with any Ollama install; one-command install; data in
-  `~/Library/Application Support/Loam`
+- **v0.2 · Easy install**: Linux next to macOS; works with any Ollama install; one-command install; data in the
+  system's own folder for app data (`~/Library/Application Support/Loam`, `~/.local/share/loam`)
 - **v0.3 · Tools and projects**: MCP tools with an approval step before anything runs; projects that group chats with
-  shared instructions and files
-- **v0.4 · Desktop app**: a native macOS app with a global shortcut, keeping every feature and the UI
+  shared instructions and files; Windows
+- **v0.4 · Desktop app**: a desktop app with a global shortcut, keeping every feature and the UI, on macOS first
 - **Later**: chat with your documents (local, with cited sources), PDF attachments, prompt library, export and import,
   local voice input
 

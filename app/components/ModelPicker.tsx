@@ -7,7 +7,7 @@ import type { EngineModels, ModelChoice } from "@/lib/types";
 import { CheckIcon, ChevronUpIcon, CubeIcon, DownloadIcon, PlusIcon } from "./icons";
 import { FitBadge } from "./FitBadge";
 import { InstallDialog } from "./InstallDialog";
-import { memoryGb, useSystemInfo } from "./useSystemInfo";
+import { machineName, memoryGb, useSystemInfo } from "./useSystemInfo";
 
 type Installing = { engine: string; name?: string; sizeGb?: number };
 
@@ -91,7 +91,7 @@ export function ModelPicker({
   const system = useSystemInfo();
   const ram = system ? memoryGb(system) : null;
   const current = engines.find((e) => e.id === choice.engine);
-  // Models that fit this Mac first; ones too big for it last. Offered under the built-in Ollama.
+  // Models that fit this computer first; ones too big for it last. Offered under the built-in Ollama.
   const order = { good: 0, tight: 1, "too-big": 2 };
   const downloadable = (installed: string[]) =>
     CATALOG.filter((c) => !installed.includes(c.name))
@@ -199,7 +199,7 @@ export function ModelPicker({
                       </p>
                     {system && (
                       <p className="px-2.5 pb-1 text-xs text-muted">
-                        For this Mac: {system.chip ? `${system.chip}, ` : ""}
+                        For this {machineName(system)}: {system.chip ? `${system.chip}, ` : ""}
                         {ram} GB of memory
                       </p>
                     )}
@@ -207,7 +207,7 @@ export function ModelPicker({
                         <button
                           key={c.name}
                           onClick={() => startInstall({ engine: engine.id, name: c.name, sizeGb: c.sizeGb })}
-                          aria-label={`Download ${c.label}, about ${c.sizeGb} GB${c.fit ? `, ${c.fit === "good" ? "runs well" : c.fit === "tight" ? "tight fit" : "too big"} on this Mac` : ""}`}
+                          aria-label={`Download ${c.label}, about ${c.sizeGb} GB${c.fit ? `, ${c.fit === "good" ? "runs well" : c.fit === "tight" ? "tight fit" : "too big"} on this ${machineName(system)}` : ""}`}
                           className={itemClass}
                         >
                           <span className="min-w-0 flex-1">

@@ -74,7 +74,7 @@ Each engine fills what it can measure; what it can't is 0 or left out.
 | Stats | Ollama's durations and counts | `usage` counts; speed from llama.cpp's `timings` when present, else measured here |
 | Capabilities | `POST /api/show`, cached 5 minutes | unknown: images are sent and the server may refuse them |
 | Settings | temperature, `num_ctx`, `num_predict`, `seed`, `keep_alive` | temperature, `max_tokens`, `seed` |
-| Management | download, delete, loaded models, unload, start/stop (Homebrew) | none: the server loads models itself |
+| Management | download, delete, loaded models, unload, start/stop (Homebrew, on a Mac) | none: the server loads models itself |
 
 ## Configuration and storage
 

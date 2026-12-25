@@ -11,12 +11,13 @@ export const KIND_LABEL: Record<EngineKind, string> = { ollama: "Ollama", openai
 export const BUILTIN_OLLAMA_ID = "ollama";
 export const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 
-export type EnginePreset = { name: string; kind: EngineKind; baseUrl: string; note: string };
+// `only` names the one system (Node's process.platform) a preset is offered on.
+export type EnginePreset = { name: string; kind: EngineKind; baseUrl: string; note: string; only?: string };
 export const PRESETS: EnginePreset[] = [
   { name: "Ollama", kind: "ollama", baseUrl: DEFAULT_OLLAMA_URL, note: "A second Ollama, e.g. on another port" },
   { name: "LM Studio", kind: "openai", baseUrl: "http://127.0.0.1:1234/v1", note: "Its local server, started from the Developer tab" },
   { name: "llama.cpp", kind: "openai", baseUrl: "http://127.0.0.1:8080/v1", note: "llama-server" },
-  { name: "MLX", kind: "openai", baseUrl: "http://127.0.0.1:8080/v1", note: "mlx_lm.server" },
+  { name: "MLX", kind: "openai", baseUrl: "http://127.0.0.1:8080/v1", note: "mlx_lm.server", only: "darwin" }, // Apple silicon
 ];
 
 export const ENGINE_NAME_MAX = 40;
