@@ -6,8 +6,12 @@ things work.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 
+- **One command to install it**: `npx loam-ai`, with the app already built. `npm install -g loam-ai` gives the `loam`
+  command. See [`docs/INSTALL.md`](docs/INSTALL.md).
 - **Other engines next to Ollama**: LM Studio, llama.cpp and MLX, or any server that speaks the OpenAI chat API. Every
   engine's models appear in one picker, and comparisons and benchmarks work across engines. See
   [`docs/ENGINES.md`](docs/ENGINES.md).
@@ -71,5 +75,6 @@ First public release, for macOS with Ollama.
 - **Privacy**: a server that listens on this computer only, Host and Origin checks on every API route, no remote
   assets, no telemetry, all covered by tests that run on every push. See [SECURITY.md](SECURITY.md).
 
-[Unreleased]: https://github.com/fcarlucc/loam/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/fcarlucc/loam/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/fcarlucc/loam/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/fcarlucc/loam/releases/tag/v0.1.0
