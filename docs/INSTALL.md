@@ -1,9 +1,5 @@
 # Installing Loam
 
-> **The npm package is not on npm yet.** The commands with `npx` and `npm install -g` below will work once it is
-> released, and not before. Today Loam is installed from a clone of the repository: see
-> [Getting started](../README.md#getting-started).
-
 Loam runs on macOS and Linux. On Windows npm refuses the package (`EBADPLATFORM`): Loam hasn't been tried there yet.
 It needs:
 
@@ -14,7 +10,7 @@ It needs:
 
 ## Install
 
-Once released, to try it without installing:
+To try it without installing:
 
 ```bash
 npx loam-ai
@@ -138,7 +134,6 @@ chosen this way is the only place looked at: an `ollama-wrap.db` in it is rename
 | `Loam needs Node.js 24 or later, or 22 from 22.16 on` | Install a current Node.js, and open a new terminal |
 | `EBADPLATFORM` from npm | The package is for macOS and Linux only |
 | `Your chats can't be opened`, `written by a newer version of Loam` | An older Loam found the database of a newer one, and left it alone. [Update](#update), or go back to the backup made before |
-| `404` or `E404` from npm for `loam-ai` | The package isn't released yet: use a clone |
 | `loam: command not found` after a global install | npm's folder isn't on your `PATH`: add the `bin` folder inside what `npm prefix -g` prints |
 | `Port … is in use` | Choose another with `--port`, or leave it out |
 | `Loam didn't start: its server …` | The lines around it say why. If the computer is just very slow, give it more than 60 seconds: `LOAM_START_TIMEOUT=180 loam` |
