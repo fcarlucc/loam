@@ -1,22 +1,23 @@
+import catalog from "./catalog.json" with { type: "json" };
 import type { SystemInfo } from "./types";
 
-// Popular models offered for download. Sizes are the approximate download size in GB.
-export type CatalogModel = { name: string; label: string; sizeGb: number; note: string };
-
-export const CATALOG: CatalogModel[] = [
-  { name: "llama3.2:3b", label: "Llama 3.2 3B", sizeGb: 2.0, note: "Fast and light" },
-  { name: "llama3.1:8b", label: "Llama 3.1 8B", sizeGb: 4.9, note: "Solid all-rounder" },
-  { name: "qwen2.5:7b", label: "Qwen 2.5 7B", sizeGb: 4.7, note: "Strong multilingual" },
-  { name: "qwen2.5-coder:7b", label: "Qwen 2.5 Coder 7B", sizeGb: 4.7, note: "Code-focused" },
-  { name: "qwen2.5:14b", label: "Qwen 2.5 14B", sizeGb: 9.0, note: "Smarter, needs more RAM" },
-  { name: "qwen2.5:32b", label: "Qwen 2.5 32B", sizeGb: 20, note: "Near top quality" },
-  { name: "llama3.3:70b", label: "Llama 3.3 70B", sizeGb: 43, note: "Very large" },
-  { name: "mistral:7b", label: "Mistral 7B", sizeGb: 4.1, note: "Classic and quick" },
-  { name: "gemma2:9b", label: "Gemma 2 9B", sizeGb: 5.4, note: "Smaller Gemma 2" },
-  { name: "gemma2:2b", label: "Gemma 2 2B", sizeGb: 1.6, note: "Tiny and instant" },
-  { name: "phi3.5:latest", label: "Phi 3.5", sizeGb: 2.2, note: "Compact reasoning" },
-  { name: "deepseek-r1:8b", label: "DeepSeek R1 8B", sizeGb: 5.2, note: "Step-by-step reasoning" },
-];
+// The models offered for download: catalog.json, which ships with the app and is only ever changed by a release.
+// Its fields are described in catalog.schema.json, and CONTRIBUTING.md says how to add a model.
+export type Capability = "vision" | "tools" | "reasoning";
+export type GoodFor = "chat" | "coding" | "reasoning" | "vision";
+export type CatalogModel = {
+  name: string;
+  label: string;
+  family: string;
+  parameters: string;
+  quantization: string;
+  sizeGb: number; // the download
+  capabilities: Capability[];
+  goodFor: GoodFor[];
+  note: string;
+  license: string;
+};
+export const CATALOG = catalog.models as CatalogModel[];
 
 // Where a model's weights can live on this computer, which decides how well it runs:
 //   unified  a Mac with Apple silicon: the chip shares its memory with the GPU, and macOS lets the GPU use

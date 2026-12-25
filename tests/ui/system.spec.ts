@@ -33,11 +33,11 @@ test("with a graphics card, models are judged against its memory", async ({ page
   await openApp(page);
   await modelPicker(page).click();
   await expect(page.getByText("For this computer: Test chip, 32 GB of memory, GeForce RTX 4070 with 12 GB", { exact: true })).toBeVisible();
-  await expect(download(page, "Llama 3.1 8B")).toContainText("Runs well");
-  await expect(download(page, "Qwen 2.5 32B")).toContainText("Runs slowly");
-  await expect(download(page, "Llama 3.3 70B")).toContainText("Too big");
+  await expect(download(page, "Qwen 3.5 9B")).toContainText("Runs well");
+  await expect(download(page, "Gemma 4 31B")).toContainText("Runs slowly");
+  await expect(download(page, "GPT-OSS 120B")).toContainText("Too big");
 
-  await download(page, "Qwen 2.5 32B").click();
+  await download(page, "Gemma 4 31B").click();
   await expect(page.getByText(/Your graphics card has 12 GB of memory \(the computer 32 GB\) and this model needs about 22 GB while running: it doesn't fit in the graphics card's memory/)).toBeVisible();
 });
 
@@ -47,8 +47,8 @@ test("without a graphics card, only small models are said to run well", async ({
   await modelPicker(page).click();
   await expect(page.getByText("For this computer: 16 GB of memory, no graphics card found", { exact: true })).toBeVisible();
   await expect(download(page, "Llama 3.2 3B")).toContainText("Runs well");
-  await expect(download(page, "Llama 3.1 8B")).toContainText("Runs slowly");
-  await expect(download(page, "Qwen 2.5 14B")).toContainText("Too big");
+  await expect(download(page, "Qwen 3.5 9B")).toContainText("Runs slowly");
+  await expect(download(page, "GPT-OSS 20B")).toContainText("Too big");
 });
 
 test("an Intel Mac is told its models run on the processor", async ({ page }) => {
@@ -57,5 +57,5 @@ test("an Intel Mac is told its models run on the processor", async ({ page }) =>
   await modelPicker(page).click();
   await expect(page.getByText("For this Mac: Intel Core i9, 32 GB of memory, no graphics acceleration on Intel Macs", { exact: true })).toBeVisible();
   await expect(download(page, "Llama 3.2 3B")).toContainText("Runs well");
-  await expect(download(page, "Llama 3.1 8B")).toContainText("Runs slowly");
+  await expect(download(page, "Qwen 3.5 9B")).toContainText("Runs slowly");
 });

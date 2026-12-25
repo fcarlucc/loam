@@ -90,7 +90,7 @@ test("3. an engine with no models: from one choice and one click to the first re
   await expect(composer(page)).toHaveAttribute("placeholder", "No model yet"); // an engine is there, and running
   await expect(modelPicker(page)).toContainText("No model");
   await expect(guide(page)).toContainText("For this Mac: Test chip, 16 GB of memory.");
-  await expect(guide(page).getByRole("button", { name: /^Quick start Llama 3\.2 3B/ })).toBeVisible();
+  await expect(guide(page).getByRole("button", { name: /^Quick start Qwen 3\.5 2B/ })).toBeVisible();
   await expect(guide(page).getByRole("button", { name: /^Best for this computer/ })).toContainText("Runs well here (an estimate)");
 
   await guide(page).getByRole("button", { name: /^Quick start/ }).click();
@@ -98,7 +98,7 @@ test("3. an engine with no models: from one choice and one click to the first re
 
   // The model is selected and the message box has the keyboard: the next thing to do is type.
   await expect(guide(page)).toHaveCount(0);
-  await expect(modelPicker(page)).toContainText("llama3.2:3b");
+  await expect(modelPicker(page)).toContainText("qwen3.5:2b");
   await expect(composer(page)).toBeFocused();
   await ask(page, unique("first"));
 });
@@ -125,7 +125,7 @@ test("3b. an engine too busy to answer for a moment doesn't end the first downlo
   state.change = null;
   finish();
   await expect(dialog).toHaveCount(0);
-  await expect(modelPicker(page)).toContainText("llama3.2:3b", { timeout: 15_000 });
+  await expect(modelPicker(page)).toContainText("qwen3.5:2b", { timeout: 15_000 });
 });
 
 test("4. models are there: straight to a new chat, with the largest that runs well selected", async ({ page }) => {
