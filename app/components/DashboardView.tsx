@@ -8,6 +8,7 @@ import { readNdjson } from "@/lib/ndjson";
 import type { BenchmarkResult, EngineModels, ModelChoice, Usage } from "@/lib/types";
 import { type Bar, BarChart } from "./BarChart";
 import { MenuIcon, XIcon } from "./icons";
+import { ShareDialog } from "./ShareDialog";
 
 const DAY = 24 * 3600 * 1000;
 const localDay = (t: number) => {
@@ -174,6 +175,7 @@ export function DashboardView({
   // What is running, in words, and how much of the whole is done, 0 to 1.
   const [progress, setProgress] = useState<{ text: string; done: number } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
+  const [sharing, setSharing] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -494,6 +496,13 @@ export function DashboardView({
                   ))}
                 </figure>
               )}
+
+              {latest.length > 0 && (
+                <button onClick={() => setSharing(true)} className="self-start rounded-lg border border-border px-3 py-1.5 text-sm hover:border-accent">
+                  Share…
+                </button>
+              )}
+              {sharing && <ShareDialog results={latest} onClose={() => setSharing(false)} />}
 
               {latest.length > 0 && (
                 <>
