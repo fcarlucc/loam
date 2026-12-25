@@ -33,21 +33,27 @@ test("a round gives nothing away until the vote, then names both models", async 
   const main = page.getByRole("main");
   const text = unique("the same words");
   await question(page).fill(say(text));
+  // Every word of the progress is written down by the page itself: on a busy computer the first may be gone too soon.
+  await page.evaluate(() => {
+    const said: string[] = ((window as unknown as { said: string[] }).said = []);
+    new MutationObserver(() => {
+      const now = document.querySelector('[data-testid="arena-progress"]')?.textContent;
+      if (now && said.at(-1) !== now) said.push(now);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await question(page).press("Enter");
-  await expect(main.getByTestId("arena-progress")).toHaveText("Two models are answering…");
+  await expect(main.getByTestId("arena-progress")).toBeVisible();
 
   // Watched while they answer: no name, no reasoning, no answer that comes before the other.
-  const seen = new Set<string>();
   while (!(await votes(page).isVisible())) {
     const html = await main.innerHTML();
     if (html.includes("Which answer is better?")) break;
     expect(html).not.toMatch(NAMES);
     expect(html).not.toMatch(/Thinking about|Thought for|tok\/s/);
     expect(await answer(page, "A").count()).toBe(0);
-    seen.add((await main.getByRole("status").first().textContent()) ?? "");
     await page.waitForTimeout(100);
   }
-  expect([...seen]).toContain("One model has finished, waiting for the other…");
+  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual(["Two models are answering…", "One model has finished, waiting for the other…"]);
 
   // Both are in, and still nothing in the text, the labels or the tooltips tells them apart.
   await expect(answer(page, "A")).toContainText(text);
@@ -86,7 +92,7 @@ test("the whole round from the keyboard, with the vote kept on this computer", a
   await expect(votes(page)).toBeVisible();
   await page.waitForTimeout(700);
   await page.keyboard.press("3");
-  await expect(page.getByText("You found fake:latest and seer:latest equally good.")).toBeVisible();
+  await expect(page.locator("p", { hasText: "You found fake:latest and seer:latest equally good." })).toBeVisible(); // not the list of votes, which says it too
   await expect(page.getByText("Vote kept on this computer.")).toBeVisible();
 
   const { votes: kept } = await (await api.get("/api/arena/votes")).json();
