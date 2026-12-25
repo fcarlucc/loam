@@ -28,6 +28,23 @@ export const MIGRATIONS: Migration[] = [
     name: "benchmark protocol",
     up: (conn) => conn.exec("ALTER TABLE benchmarks ADD COLUMN protocol INTEGER NOT NULL DEFAULT 1; ALTER TABLE benchmarks ADD COLUMN details TEXT"),
   },
+  // The votes of the blind comparison, kept only if the user asks for it. Neither the question nor the answers.
+  {
+    version: 3,
+    name: "arena votes",
+    up: (conn) =>
+      conn.exec(`
+        CREATE TABLE arena_votes (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          created_at INTEGER NOT NULL,
+          engine_a   TEXT    NOT NULL,
+          model_a    TEXT    NOT NULL,
+          engine_b   TEXT    NOT NULL,
+          model_b    TEXT    NOT NULL,
+          vote       TEXT    NOT NULL CHECK (vote IN ('a', 'b', 'tie', 'bad'))
+        );
+      `),
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

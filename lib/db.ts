@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { BenchmarkDetails } from "./benchmark-types";
+import type { ArenaVote } from "./arena";
 import { migrate } from "./migrations";
 import { isKeepAlive, KEEP_ALIVE_DEFAULT, parseSettings } from "./settings";
 import type {
@@ -368,6 +369,34 @@ export const getKeepAlive = (): number => {
   return isKeepAlive(value) ? value : KEEP_ALIVE_DEFAULT;
 };
 export const setKeepAlive = (seconds: number) => setAppSetting("keep_alive", seconds);
+
+// The votes of the blind comparison (lib/arena.ts), kept only while the user wants them to be.
+export const getKeepVotes = (): boolean => getAppSetting("arena_keep_votes") === true;
+export const setKeepVotes = (keep: boolean) => setAppSetting("arena_keep_votes", keep);
+
+export function addVote({ a, b, vote }: Pick<ArenaVote, "a" | "b" | "vote">) {
+  db()
+    .prepare("INSERT INTO arena_votes (created_at, engine_a, model_a, engine_b, model_b, vote) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(Date.now(), a.engine, a.model, b.engine, b.model, vote);
+}
+
+export function listVotes(limit = 200): ArenaVote[] {
+  const rows = db().prepare("SELECT * FROM arena_votes ORDER BY id DESC LIMIT ?").all(limit) as {
+    id: number;
+    created_at: number;
+    engine_a: string;
+    model_a: string;
+    engine_b: string;
+    model_b: string;
+    vote: ArenaVote["vote"];
+  }[];
+  return rows.map((r) => ({ id: r.id, createdAt: r.created_at, a: { engine: r.engine_a, model: r.model_a }, b: { engine: r.engine_b, model: r.model_b }, vote: r.vote }));
+}
+
+export function clearVotes() {
+  db().exec("DELETE FROM arena_votes");
+  db().exec("PRAGMA wal_checkpoint(TRUNCATE)");
+}
 
 // Usage overview: totals, replies per day (last 30 days, local time) and per model. Messages copied into a
 // branched chat were counted where they were written.

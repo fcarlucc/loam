@@ -146,6 +146,52 @@ export function settingsSuite(env) {
       await env.api.json("/api/benchmark", { method: "DELETE" });
     });
 
+    it("keeps the votes of the blind comparison only if asked to, and never the question", async () => {
+      const a = { engine: "ollama", model: MODEL };
+      const b = { engine: "ollama", model: "thinker:latest" };
+      const post = (body) => env.api.json("/api/arena/votes", { method: "POST", body });
+      assert.deepEqual((await env.api.json("/api/arena/votes")).data, { keep: false, votes: [] });
+      assert.deepEqual((await post({ a, b, vote: "a" })).data.votes, [], "off: nothing is written");
+
+      assert.equal((await env.api.json("/api/arena/votes", { method: "PUT", body: { keep: true } })).data.keep, true);
+      const kept = (await post({ a: { ...a, note: "secret" }, b, vote: "bad", question: "secret" })).data.votes;
+      assert.equal(kept.length, 1);
+      assert.deepEqual({ a: kept[0].a, b: kept[0].b, vote: kept[0].vote }, { a, b, vote: "bad" });
+      assert.ok(!JSON.stringify(kept).includes("secret"));
+
+      for (const body of [{ a, b }, { a, b, vote: "c" }, { a, vote: "a" }, { a: { engine: "ollama", model: "bad\nname" }, b, vote: "a" }, { a: { engine: "../x", model: MODEL }, b, vote: "a" }, { a: null, b, vote: "a" }]) {
+        assert.equal((await post(body)).status, 400, JSON.stringify(body));
+      }
+      assert.equal((await env.api.json("/api/arena/votes", { method: "PUT", body: { keep: "yes" } })).status, 400);
+      // Turned off, what was kept stays until it is deleted.
+      assert.equal((await env.api.json("/api/arena/votes", { method: "PUT", body: { keep: false } })).data.votes.length, 1);
+      assert.deepEqual((await env.api.json("/api/arena/votes", { method: "DELETE" })).data, { keep: false, votes: [] });
+    });
+
+    it("makes a chat of an answer of a comparison, with its model and figures", async () => {
+      const stats = { tokens: 3, tokensPerSecond: 50, promptTokens: 9, loadMs: 1, totalMs: 100, contextUsed: 12, injected: "x" };
+      const go = (body) => env.api.json("/api/arena/continue", { method: "POST", body: { engine: "ollama", model: MODEL, prompt: " Why is soil dark? ", text: "Humus.", stats, ...body } });
+      const res = await go({ thinking: "hm" });
+      assert.equal(res.status, 200);
+      const { chat } = res.data;
+      assert.equal(chat.title, "Why is soil dark?");
+      assert.equal(chat.model, MODEL);
+      const { messages } = (await env.api.json(`/api/chats/${chat.id}`)).data;
+      assert.deepEqual(messages.map((m) => [m.role, m.content]), [["user", "Why is soil dark?"], ["assistant", "Humus."]]);
+      assert.equal(messages[1].thinking, "hm");
+      assert.equal(messages[1].stats.tokens, 3);
+      assert.equal(messages[1].stats.injected, undefined);
+
+      const before = env.db.counts();
+      for (const body of [{ prompt: "" }, { text: " " }, { model: "bad name!" }, { thinking: 3 }]) assert.equal((await go(body)).status, 400, JSON.stringify(body));
+      assert.equal((await go({ engine: "nope" })).status, 404);
+      assert.deepEqual(env.db.counts(), before, "a refusal writes nothing");
+      // Figures that make no sense are left out, not kept.
+      const odd = (await go({ stats: { ...stats, tokens: -1 } })).data.chat;
+      assert.equal((await env.api.json(`/api/chats/${odd.id}`)).data.messages[1].stats ?? null, null);
+      for (const id of [chat.id, odd.id]) await env.api.json(`/api/chats/${id}`, { method: "DELETE" });
+    });
+
     it("benchmarks a model with fixed settings, warm or cold", async () => {
       let res = await env.api.json("/api/benchmark");
       assert.equal(res.status, 200);

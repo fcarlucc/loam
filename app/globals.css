@@ -145,6 +145,13 @@ html.theme-switching * {
   50% { opacity: 0.35; }
 }
 
+/* The blind comparison: lines that breathe while the models write, and what comes in when they have. */
+.arena-line { animation: pulse-dot 1.8s ease-in-out infinite; }
+.arena-in { animation: arena-in 0.28s ease-out; }
+@keyframes arena-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.theme-switching, html.theme-switching * { transition: none; }
   * { animation: none !important; }
