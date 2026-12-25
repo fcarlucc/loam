@@ -22,6 +22,8 @@ things work.
 - **Compare says what each model is doing** (starting, thinking, writing), with the time passing, and shows its
   reasoning.
 - **A guide for the first run**: how to get an engine, start it, and choose a first model that suits the computer.
+- **Discover models**: which models this computer can run, and which one suits what, with filters. A speed is shown
+  only if it was measured here.
 
 ### Changed
 
