@@ -17,7 +17,7 @@ How the app talks to local AI servers. Which engines are supported and how to ad
 | Context length per chat | ✓ | set it in the server when loading the model |
 | Stats under a reply | tokens, speed, load time, context | tokens; speed as measured here (llama.cpp reports its own) |
 | Download, delete, memory, keep-alive, start and stop | ✓ | the server manages its models |
-| Side-by-side answers, speed test, usage | ✓ | ✓ |
+| Comparisons (side by side and blind), benchmark, usage | ✓ | ✓ (which figures: [BENCHMARK.md](BENCHMARK.md)) |
 
 ## The idea
 
@@ -41,7 +41,7 @@ interface Engine {
   capabilities(model): Promise<ModelCapabilities | undefined>;         // { vision, tools, thinking }, undefined = unknown
   modelInfo(model): Promise<ModelInfo>;                                // for the settings and models panels
   chat(request): Promise<AsyncIterable<StreamEvent>>;                  // see below
-  complete(request): Promise<Completion>;                              // a whole reply: titles, speed tests
+  complete(request): Promise<Completion>;                              // a whole reply: titles, summaries
   pull?, deleteModel?, loadedModels?, unload?                          // only where `supports` says so
 }
 ```
@@ -56,7 +56,7 @@ An engine applies what its server understands and ignores the rest; `supports` t
    so a refused model or a server that is off leaves no trace. It rejects with an `EngineError` whose `status` the
    route answers with (502 "Cannot reach X. Is it running?", or the server's own message).
 2. The iterable then yields normalized events: `{ type: "content", text }`, `{ type: "thinking", text }` and finally
-   `{ type: "done", stats? }`. A failure mid-reply (an error object in the stream, a cut connection, a line that
+   `{ type: "done", stats?, timings? }` (`timings` is for the benchmark: reading speed and load). A failure mid-reply (an error object in the stream, a cut connection, a line that
    isn't JSON) is thrown while iterating; the route saves what arrived and ends its own stream with an error event.
    Aborting the request's signal stops the server too.
 
@@ -88,13 +88,15 @@ row with the same id, which then wins. The built-in engine can't be removed.
 the UI. A stored remote engine is refused again when the variable is unset.
 
 Chats remember the engine they were last continued with (`chats.engine`), replies the engine that wrote them
-(`messages.engine`), and so do speed test results. Rows from before engines existed were Ollama's: the migration sets them so.
+(`messages.engine`), and so do benchmark results. Rows from before engines existed were Ollama's: the migration sets them so.
 Engines are referenced by id, not by a foreign key: removing an engine leaves its chats, which can go on with another.
 
 ## Routes
 
 - `POST /api/chat`, `/api/compare`, `/api/benchmark` take `engine` (an id; the built-in Ollama when missing).
-  `/api/chats/[id]/title` uses the chat's own engine.
+  `/api/chats/[id]/title` uses the chat's own engine. Both comparisons ask through `/api/compare`, once per model.
+- `/api/arena/continue` makes a chat of one of the two answers; `/api/arena/votes` lists, keeps and deletes votes, each
+  with both models and their engines.
 - `/api/engines`: list and add; `/api/engines/[id]`: read, rename or re-point, remove; `/api/engines/[id]/test`;
   `/api/engines/[id]/show?model=`.
 - `/api/models`: every engine with its models and whether it answers, for the model picker.

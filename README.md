@@ -5,8 +5,17 @@
 <h1 align="center">Loam</h1>
 
 <p align="center">
-  <strong>Chat client for Local Offline AI Models, on macOS and Linux.</strong><br>
-  One interface for Ollama, LM Studio, llama.cpp and MLX.
+  <strong>Your private AI workspace.</strong><br>
+  Discover, compare and chat with AI models running on your own hardware.<br>
+  No cloud. No account. No telemetry. No Docker.
+</p>
+
+<p align="center">
+  <a href="#getting-started"><strong>Install</strong></a> ·
+  <a href="#what-you-get">What you get</a> ·
+  <a href="#privacy-checked-by-tests">Privacy</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#roadmap">Roadmap</a>
 </p>
 
 <p align="center">
@@ -16,15 +25,79 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">
-    <img src="docs/screenshots/chat-light.png" alt="A chat in Loam: a reasoning model's reply with code, the chat list grouped by date, model and reasoning pickers" width="900">
-  </picture>
+  <img src="docs/demo.gif" alt="Loam at work: finding a model in Discover, a first reply, a blind comparison with its vote, and the benchmark with its card" width="900">
 </p>
 
-Loam is a chat app for the AI models that run on your own computer. It works with [Ollama](https://ollama.com) out
-of the box, and with LM Studio, llama.cpp, MLX or any other local server that speaks the OpenAI chat API. No account,
-no cloud, no telemetry: everything lives on your machine.
+<p align="center">
+  <sub>Recorded from the app with <code>scripts/showcase.mjs</code> and two small models, Llama 3.2 3B and Qwen 3.5 2B. The waits
+  are cut (a model loading, the blind answers, the benchmark running); nothing is sped up.</sub>
+</p>
+
+Loam is an app for the AI models that run on your own computer. It works with [Ollama](https://ollama.com) out of
+the box, and with LM Studio, llama.cpp, MLX or any other local server that speaks the OpenAI chat API: one place to
+choose a model that suits your machine, talk to it, and see how it compares with another.
+
+## What you get
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/discover-dark.png"><img src="docs/screenshots/discover-light.png" alt="Discover: small models, each with its size, what it can do and whether it should run well here; an installed one shows the speed measured on this computer" width="440"></picture>
+      <br><strong>Models that suit your computer.</strong> Each one labelled by how well it should run here, an estimate and
+      said as one. A speed is shown only if you measured it.
+    </td>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png"><img src="docs/screenshots/chat-light.png" alt="A chat in Loam: a reply with a table under the model's collapsed reasoning, the chat list grouped by date, the model and reasoning pickers" width="440"></picture>
+      <br><strong>A chat you'd use every day.</strong> Message versions, branches, full-text search, attachments,
+      reasoning controls, math and diagrams, for any model on any engine.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/blind-vote-dark.png"><img src="docs/screenshots/blind-vote-light.png" alt="A blind comparison before the vote: two answers called A and B, and the question: which answer is better?" width="440"></picture>
+      <br><strong>Judge the answer, not the name.</strong> Two of your models answer the same question. You see both at once,
+      without knowing who wrote them.
+    </td>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/blind-result-dark.png"><img src="docs/screenshots/blind-result-light.png" alt="The same comparison after the vote: the names of the two models, their speed, and the answer that was chosen" width="440"></picture>
+      <br><strong>Then the names come out</strong>, with the speed of each. Or compare two models
+      <a href="docs/screenshots/compare-light.png">side by side</a>, names in sight.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/benchmark-dark.png"><img src="docs/screenshots/benchmark-light.png" alt="The benchmark: two models measured five times each, with the middle value and the range of their speeds" width="440"></picture>
+      <br><strong>A benchmark of your own machine.</strong> The same prompt and settings for every model, repeated to show how
+      much the speed varies, and kept over time.
+    </td>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img src="docs/screenshots/card-light.png" alt="A benchmark card: the generation speed of two models, with the number of runs, the protocol and the date" width="440"></picture>
+      <br><strong>A card to share it.</strong> A picture, JSON or Markdown, made on your computer and sent nowhere. Your
+      hardware is on it only if you say so.
+    </td>
+  </tr>
+</table>
+
+## Privacy, checked by tests
+
+Every local app says your data stays with you. Here it is a set of tests that run on every push, on macOS and Linux,
+and fail the build if a promise breaks:
+
+| The promise | What the tests check |
+| --- | --- |
+| **Only you can reach it** | The app listens on `127.0.0.1` only, and every API route refuses requests from another host or another website |
+| **Nothing leaves the page** | The browser tests fail if the page requests anything outside the app, whatever a reply contains; images in replies are never loaded on their own |
+| **Deleted means deleted** | After a chat is deleted, its text is gone from the database files, not just from the list |
+| **Temporary means temporary** | A temporary chat writes nothing to the database |
+| **Engines stay on this machine** | An engine URL on another machine is refused unless you opt in explicitly |
+
+No account, no telemetry, no analytics. The details, and what is out of scope, are in [SECURITY.md](SECURITY.md).
+
+## Three principles
+
+- **Local-first**: your data stays with you, and everything works offline
+- **Simple**: installed in a minute, with no infrastructure to run
+- **Hardware-aware**: it knows your computer, and helps you pick and run the models that suit it
 
 ## Why
 
@@ -36,6 +109,7 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 ## Features
 
 **Chat**
+- A guide on the first run: it finds what is missing (an engine, a model) and leads to the first reply
 - Streaming replies with Markdown and syntax-highlighted code; stop, regenerate, retry
 - Math formulas (LaTeX) and Mermaid diagrams, drawn inside the app
 - Edit a sent message or regenerate a reply: every version is kept, switch between them with ◀ 2/3 ▶
@@ -57,16 +131,20 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 
 **Models**
 - Every local engine in one place: the model picker groups models by engine, and the sidebar shows which are running
-- One-click download of popular Ollama models, labelled by how well they fit your computer: a Mac's memory, or
-  a graphics card's own memory on a PC
+- Discover: a short list of models for Ollama, filtered by use, size and what they can do, and labelled by how well
+  they should fit this computer: a Mac's memory, or a graphics card's own memory on a PC. The list ships with Loam and
+  is never fetched
 - See what's loaded in memory and free it; start and stop Ollama from the sidebar
-- Two models side by side on the same prompt, to help you pick one
 
-**Privacy**, details in [SECURITY.md](SECURITY.md)
-- The app listens on `127.0.0.1` only, and rejects requests from other websites
-- The page loads nothing from the internet, and images in replies are never loaded automatically
-- Engines must be on this machine unless you opt in explicitly
-- All of this is covered by tests that run on every push
+**Compare and measure**
+- Two models on the same question, side by side with their speed
+- Blind: two of your models are drawn, you see both answers at once without names, and vote; then the names come out.
+  Go on chatting with either answer. Votes are kept only if you ask, and never with the question or the answers
+- A benchmark with the same prompt and settings for every model: one run (quick), five (standard), or five and three
+  more with a long text (extended), with the middle value, the range and the wait for the first word. How it measures,
+  and how to repeat it without Loam: [docs/BENCHMARK.md](docs/BENCHMARK.md)
+- Benchmark cards: the results as a picture, JSON or Markdown, saved where you choose and sent nowhere. Your hardware
+  is on them only if you tick the box
 
 ## Getting started
 
@@ -155,12 +233,9 @@ copy of the app nothing is moved until the next start, and two copies starting a
 
 ## Roadmap
 
-Loam aims to be the place to discover, compare and use the AI models that run on your own computer. Three
-principles decide what gets built:
-
-- **Local-first**: your data stays with you, and everything works offline
-- **Simple**: installed in a minute, with no infrastructure to run
-- **Hardware-aware**: it knows your computer, and helps you pick and run the models that suit it
+Loam aims to be the place to discover, compare and use the AI models that run on your own computer. The
+[three principles](#three-principles) decide what gets built. Most of the first two rows is in the code already, and not
+yet in a release: the [changelog](CHANGELOG.md) lists it under "Unreleased".
 
 | Release | Focus |
 | --- | --- |
@@ -180,4 +255,5 @@ versions is in the [changelog](CHANGELOG.md). Please report security issues priv
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The npm package also carries third-party code under its own licenses, including
+elkjs (EPL-2.0): see [`docs/INSTALL.md`](docs/INSTALL.md#licenses).

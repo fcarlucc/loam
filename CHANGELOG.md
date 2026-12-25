@@ -13,7 +13,9 @@ things work.
   [`docs/ENGINES.md`](docs/ENGINES.md).
 - **Linux**: the app, its launcher and its tests run on Linux as on macOS.
 - **Ollama however it is installed**: Homebrew's service, the desktop app, the Linux service or the bare `ollama`
-  command. Loam starts it if it has to and stops only what it started.
+  command. Loam starts it if it has to, and never leaves a model in memory when it exits. Homebrew's service is
+  restarted with the app and stopped with it, even if it was running before; any other Ollama that was already running
+  is left running.
 - **Temporary chats** that are never saved.
 - **Regenerate a reply with another model**, kept as a version next to the first.
 - **Compact a chat**: the older messages are replaced by a summary to free the model's context.
@@ -28,10 +30,12 @@ things work.
   token.
 - **Benchmark cards**: share the results as a picture, JSON or Markdown, made on this computer and sent nowhere.
 - **Blind comparison**: two of your models answer the same question unnamed, you say which is better, then the names
-  come out. Votes are kept only if you ask, on this computer.
+  come out, and you can go on chatting with either answer. Votes are kept only if you ask, on this computer.
 
 ### Changed
 
+- **Chats and settings are kept in the system's folder for app data**, outside the project. An existing database is moved
+  there, whole, at the first start: [where it goes, and how to back it up first](README.md#data-and-configuration).
 - **Models are judged against the graphics card's memory** where there is one, and against the processor on an Intel
   Mac or a computer without a supported card. The label is an estimate from the model's size, and says so.
 - **A database written by a newer Loam is refused** with a message that says so, and left untouched.
@@ -42,6 +46,7 @@ things work.
 
 ### Fixed
 
+- **A database that can't be opened** is explained in the page, instead of showing no chats.
 - **Two copies of the app started together** no longer fail with "database is locked" on a new or an older database.
 - The launcher no longer picks a port it can't listen on (seen on Linux, where a port can be held by an outgoing
   connection that nothing answers on).

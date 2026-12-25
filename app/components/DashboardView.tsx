@@ -129,7 +129,7 @@ function ResultsTable({ caption, rows, label }: { caption: string; rows: Benchma
                 {r.loadMs > 0 ? seconds(r.loadMs) : "—"}
                 {r.loadMs > 1000 && <span className="text-muted"> · cold</span>}
               </td>
-              <td className={tdClass}>{seconds(r.totalMs)}</td>
+              <td className={`${tdClass} whitespace-nowrap`}>{seconds(r.totalMs)}</td>
             </tr>
           ))}
         </tbody>

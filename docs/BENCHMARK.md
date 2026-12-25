@@ -106,8 +106,8 @@ reading speed. An older version doesn't say it, and there the reading speed of s
 ## Sharing a result
 
 **Share…** on the Benchmark tab makes a card of the latest results: a picture (PNG), JSON or Markdown. It is made in the
-page and saved where you choose; Loam sends it nowhere. It holds the models, the engine and its version, the figures, the
-protocol and the day. The computer's chip, memory and graphics card are added only if you tick the box. User name, host
+page and saved where you choose; Loam sends it nowhere. It holds up to five models with their size and quantization, the
+engine and its version, the figures, the mode, the protocol, the day and Loam's version. The computer's chip, memory and graphics card are added only if you tick the box. User name, host
 name, file paths and chats never are.
 
 ## Earlier results

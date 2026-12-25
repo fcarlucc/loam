@@ -31,7 +31,7 @@ export type StreamEvent = { type: "content"; text: string } | { type: "thinking"
 // What only a benchmark needs to know of a reply. A figure the engine doesn't give is missing, never zero.
 export type ReplyTimings = { promptPerSecond?: number; loadMs?: number };
 
-// A whole reply at once (titles, benchmarks). `promptPerSecond` is the reading speed, when the engine measures it.
+// A whole reply at once (titles, summaries). `promptPerSecond` is the reading speed, when the engine measures it.
 export type Completion = { content: string; thinking?: string; stats: ReplyStats; promptPerSecond: number };
 
 // What a model can do, when the engine knows (undefined: the engine can't tell, so the model decides).

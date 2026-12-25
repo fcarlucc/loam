@@ -14,6 +14,8 @@
     "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
     "typecheck": "next typegen && tsc --noEmit",
     "test:api": "node --test --test-concurrency=1 tests/e2e/api.test.mjs tests/e2e/migration.test.mjs",
+    "showcase": "node scripts/showcase.mjs",
+    "brand": "node scripts/brand.mjs",
     "test:lifecycle": "node --test --test-concurrency=1 tests/e2e/lifecycle.test.mjs",
     "test:unit": "node --test --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"tests/unit/*.test.mjs\"",
     "test:ui": "playwright test",
@@ -43,6 +45,7 @@
     "axe-core": "4.13.0",
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
+    "sharp": "0.35.5",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
