@@ -45,12 +45,16 @@ test("a round gives nothing away until the vote, then names both models", async 
   await expect(main.getByTestId("arena-progress")).toBeVisible();
 
   // Watched while they answer: no name, no reasoning, no answer that comes before the other.
-  while (!(await votes(page).isVisible())) {
-    const html = await main.innerHTML();
-    if (html.includes("Which answer is better?")) break;
+  // Everything is read from the page in one go: between two reads the second answer may come in, and be there rightly.
+  for (;;) {
+    const { html, answers } = await main.evaluate((el) => ({ html: el.innerHTML, answers: el.querySelectorAll('[aria-label^="Answer "]').length }));
+    if (html.includes("Which answer is better?")) {
+      expect(answers).toBe(2); // so the selector does find them, and the zero below means something
+      break;
+    }
     expect(html).not.toMatch(NAMES);
     expect(html).not.toMatch(/Thinking about|Thought for|tok\/s/);
-    expect(await answer(page, "A").count()).toBe(0);
+    expect(answers).toBe(0);
     await page.waitForTimeout(100);
   }
   expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual(["Two models are answering…", "One model has finished, waiting for the other…"]);
