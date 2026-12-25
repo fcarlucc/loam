@@ -1,12 +1,15 @@
 // The database schema as numbered migrations (lib/migrations.ts): every database the app has ever written
 // opens with nothing lost, a migration runs once and all or nothing, and a newer database is left alone.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { MIGRATIONS, SCHEMA_VERSION, migrate, schemaVersion } from "../../lib/migrations.ts";
 
 const BEFORE_ENGINES = readFileSync(new URL("../e2e/fixtures/schema-before-engines.sql", import.meta.url), "utf8");
@@ -190,3 +193,32 @@ test("a slow first migration never takes the version back past what another copy
   assert.equal(schemaVersion(db), 2);
   db.close();
 });
+
+// Each round starts from a database that doesn't exist yet, or from the first schema the app had.
+const CHILD = fileURLToPath(new URL("./helpers/migrate-child.mjs", import.meta.url));
+for (const [name, schema] of [["a new database", null], ["an old one", FIRST]]) {
+  test(`eight copies of the app bringing ${name} up to date at the same moment all succeed`, { timeout: 120_000 }, async () => {
+    for (let round = 0; round < 6; round++) {
+      const folder = await mkdtemp(join(dir, "together-"));
+      if (schema) {
+        const old = open(join(folder, "app.db"));
+        old.exec(schema);
+        old.close();
+      }
+      const startAt = Date.now() + 700;
+      const errors = await Promise.all(
+        Array.from({ length: 8 }, async () => {
+          const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", CHILD, join(folder, "app.db"), String(startAt)], { stdio: ["ignore", "ignore", "pipe"] });
+          let err = "";
+          child.stderr.on("data", (d) => (err += d));
+          const [code] = await once(child, "close");
+          return code === 0 ? "" : err || `exit code ${code}`;
+        }),
+      );
+      assert.deepEqual(errors.filter(Boolean), [], `round ${round}`);
+      const db = open(join(folder, "app.db"));
+      assert.equal(schemaVersion(db), SCHEMA_VERSION);
+      db.close();
+    }
+  });
+}
