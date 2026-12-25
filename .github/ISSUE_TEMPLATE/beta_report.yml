@@ -1,0 +1,60 @@
+name: Beta report
+description: You tried Loam on your computer, and it went well or it didn't
+title: "Beta report: "
+labels: ["beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. What to try is in [docs/BETA.md](https://github.com/fcarlucc/loam/blob/main/docs/BETA.md).
+
+        **Never paste a real conversation here**: issues are public.
+  - type: input
+    id: version
+    attributes:
+      label: Loam version
+      description: The version in `package.json`, or the commit (`git rev-parse --short HEAD`).
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Ubuntu 24.04, or macOS 26 on Apple silicon
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Memory and graphics card
+      description: This will be public. Leave it out if you'd rather not say.
+      placeholder: 32 GB of memory, NVIDIA RTX 4070 with 12 GB
+  - type: input
+    id: engine
+    attributes:
+      label: Engine, its version, and how it is installed
+      placeholder: Ollama 0.34.3, as the system service
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      options:
+        - label: Installing and starting, from the README alone
+        - label: The chip, the graphics card and its memory are named right
+        - label: The label of the model I tried matches how it runs
+        - label: Chat, stop, regenerate; the chats are there after a restart
+        - label: Comparison, side by side and blind
+        - label: Benchmark
+        - label: When Loam closes, the Ollama it started stops
+  - type: textarea
+    id: problems
+    attributes:
+      label: What didn't, or was confusing
+      description: What you did, what happened, what you expected. One line each is fine.
+  - type: textarea
+    id: speeds
+    attributes:
+      label: Benchmark (optional)
+      description: The card's picture, or its Markdown.
