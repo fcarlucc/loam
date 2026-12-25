@@ -178,6 +178,16 @@ export function settingsSuite(env) {
         "a cold run unloads the model first",
       );
       assert.equal(cold[0].body.keep_alive, 0);
+      // The same question every time, after a first line whose number changes: or the engine wouldn't read it
+      // again, and the reading speed would be that of a prompt it skipped.
+      const [first, second] = [sent[0], cold[1]].map((r) => r.body.messages.at(-1).content.split("\n"));
+      for (const [line] of [first, second]) assert.match(line, /^Run [1-9]\d\d\.$/);
+      assert.notEqual(first[0][4], second[0][4], "from its first digit on");
+      const now = (await env.api.json("/api/benchmark")).data;
+      assert.equal(first[1], now.prompt, "what the page declares is what the model is asked");
+      assert.equal(first[1], second[1]);
+      assert.equal(now.protocol, 2);
+      assert.ok(now.results.every((r) => r.protocol === 2));
 
       res = await env.api.json("/api/benchmark");
       assert.equal(res.data.results.length, 2);

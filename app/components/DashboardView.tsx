@@ -73,7 +73,9 @@ function ResultsTable({ caption, rows, label }: { caption: string; rows: Benchma
               <td className={`${tdClass} text-muted`}>{new Date(r.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</td>
               <td className="px-3 py-2 font-mono text-[13px]">{label(r)}</td>
               <td className={tdClass}>{r.tokensPerSecond} tok/s</td>
-              <td className={tdClass}>{r.promptPerSecond} tok/s</td>
+              <td className={`${tdClass} ${r.protocol < 2 ? "text-muted" : ""}`}>
+                {r.promptPerSecond} tok/s{r.protocol < 2 && <span title="Measured by an earlier version of Loam: it may be too high"> *</span>}
+              </td>
               <td className={tdClass}>
                 {seconds(r.loadMs)}
                 {r.loadMs > 1000 && <span className="text-muted"> · cold</span>}
@@ -83,6 +85,12 @@ function ResultsTable({ caption, rows, label }: { caption: string; rows: Benchma
           ))}
         </tbody>
       </table>
+      {rows.some((r) => r.protocol < 2) && (
+        <p className="border-t border-border px-3 py-2 text-xs text-muted">
+          * Measured by an earlier version of Loam: a reading speed taken right after another run of the same model came out too high. The other
+          figures are right.
+        </p>
+      )}
     </div>
   );
 }
@@ -300,7 +308,8 @@ export function DashboardView({
                 <h2 className="text-lg font-semibold tracking-tight">Benchmark</h2>
                 <p className="mt-1 text-sm text-muted">
                   Every run uses the same prompt with fixed settings (temperature 0, at most 300 tokens), so results compare across
-                  models and over time. Prompt: <span className="italic">“{prompt}”</span>
+                  models and over time. Prompt: <span className="italic">“{prompt}”</span>, after a first line with a number that changes at
+                  every run (“Run 417.”), so that the engine reads all of it each time instead of remembering it.
                 </p>
               </div>
 

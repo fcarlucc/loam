@@ -21,6 +21,13 @@ export const MIGRATIONS: Migration[] = [
   // be at any of the schemas the app has had, so this one step looks at what is there and adds what is missing
   // (hasColumn / addColumn). It can run on any of them, any number of times. It is frozen: nothing is added here.
   { version: 1, name: "baseline", up: baseline, ownTransactions: true },
+  // How a benchmark was measured (PROTOCOL in lib/benchmark.ts): everything saved before this was protocol 1.
+  // `details` is for what a protocol records beyond the columns there are, as JSON.
+  {
+    version: 2,
+    name: "benchmark protocol",
+    up: (conn) => conn.exec("ALTER TABLE benchmarks ADD COLUMN protocol INTEGER NOT NULL DEFAULT 1; ALTER TABLE benchmarks ADD COLUMN details TEXT"),
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
