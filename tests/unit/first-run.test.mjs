@@ -51,13 +51,13 @@ describe("the models offered to start with", () => {
       if (best) {
         assert.equal(fitFor(best.sizeGb, memory), "good");
         assert.ok(best.sizeGb > quick.sizeGb);
-        assert.doesNotMatch(best.name, /coder/);
+        assert.ok(best.goodFor.includes("chat"), `${best.name} is for one kind of work`);
       }
     }
     assert.ok(starterModels(mac(64)).best.sizeGb > starterModels(mac(16)).best.sizeGb);
   });
   it("are one, the smallest, where nothing runs well", () => {
-    assert.deepEqual([starterModels(mac(4)).quick.name, starterModels(mac(4)).best], ["gemma2:2b", null]);
+    assert.deepEqual([starterModels(mac(4)).quick.name, starterModels(mac(4)).best], ["lfm3:1.7b", null]);
   });
 });
 

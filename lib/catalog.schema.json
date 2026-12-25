@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Loam's model catalog",
+  "description": "The models offered for download. How to add one: CONTRIBUTING.md, \"The model catalog\".",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "checked",
+    "models"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "checked": {
+      "description": "The day the entries were last compared with Ollama's registry (npm run catalog).",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "label",
+          "family",
+          "parameters",
+          "quantization",
+          "sizeGb",
+          "capabilities",
+          "goodFor",
+          "note",
+          "license"
+        ],
+        "properties": {
+          "name": {
+            "description": "The name Ollama downloads it by, with its tag.",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9._-]+){0,2}:[A-Za-z0-9._-]+$"
+          },
+          "label": {
+            "description": "The name shown.",
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          },
+          "family": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 24
+          },
+          "parameters": {
+            "description": "As the registry says it, e.g. 9.0B.",
+            "type": "string",
+            "pattern": "^\\d+(\\.\\d+)?[MB]$"
+          },
+          "quantization": {
+            "description": "As the registry says it, e.g. Q4_K_M.",
+            "type": "string",
+            "pattern": "^[A-Z0-9_]+$"
+          },
+          "sizeGb": {
+            "description": "The download, in GB (billions of bytes), to one decimal.",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000,
+            "multipleOf": 0.1
+          },
+          "capabilities": {
+            "description": "What the model can do beyond text, as its page in Ollama's library says.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "vision",
+                "tools",
+                "reasoning"
+              ]
+            }
+          },
+          "goodFor": {
+            "description": "What to choose it for.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "chat",
+                "coding",
+                "reasoning",
+                "vision"
+              ]
+            }
+          },
+          "note": {
+            "description": "A few plain words, without superlatives.",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 48
+          },
+          "license": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          }
+        }
+      }
+    }
+  }
+}

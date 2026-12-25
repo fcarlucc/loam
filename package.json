@@ -16,7 +16,8 @@
     "test:api": "node --test --test-concurrency=1 tests/e2e/api.test.mjs tests/e2e/migration.test.mjs",
     "test:lifecycle": "node --test --test-concurrency=1 tests/e2e/lifecycle.test.mjs",
     "test:unit": "node --test --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"tests/unit/*.test.mjs\"",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "catalog": "node scripts/catalog.mjs"
   },
   "dependencies": {
     "katex": "^0.16.47",
@@ -31,6 +32,7 @@
     "remark-math": "^6.0.0"
   },
   "devDependencies": {
+    "ajv": "6.15.0",
     "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24.19.1",

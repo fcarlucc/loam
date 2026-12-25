@@ -33,13 +33,13 @@ export function firstRun({ engines, chats, ollamaMissing }: { engines: EngineMod
 
 // Two models to start with on this computer: a small one that is quick to download and to answer, and the
 // largest that should run well. One when they are the same, or when nothing should run well.
-const QUICK = "llama3.2:3b";
+const QUICK_GB = 3;
 export function starterModels(memory: ModelMemory, catalog: CatalogModel[] = CATALOG): { quick: CatalogModel; best: CatalogModel | null } {
   const bySize = [...catalog].sort((a, b) => a.sizeGb - b.sizeGb);
   const good = bySize.filter((m) => fitFor(m.sizeGb, memory) === "good");
-  const quick = good.find((m) => m.name === QUICK) ?? good[0] ?? bySize[0];
+  const quick = good.filter((m) => m.sizeGb <= QUICK_GB).at(-1) ?? good[0] ?? bySize[0];
   // A model for one kind of work isn't where to start.
-  const best = good.filter((m) => m !== quick && m.sizeGb > quick.sizeGb && !/code/i.test(m.name)).at(-1) ?? null;
+  const best = good.filter((m) => m.sizeGb > quick.sizeGb && m.goodFor.includes("chat")).at(-1) ?? null;
   return { quick, best };
 }
 

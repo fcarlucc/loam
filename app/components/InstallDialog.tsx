@@ -115,7 +115,7 @@ export function InstallDialog({
                 Add a model
               </h2>
               <p className="mt-1 text-sm text-muted">
-                Enter any model name from the Ollama library, e.g. <span className="font-mono">llama3.1:8b</span>.
+                Enter any model name from the Ollama library, e.g. <span className="font-mono">qwen3.5:9b</span>.
               </p>
             </div>
             <input

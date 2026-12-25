@@ -35,6 +35,20 @@ the chat list and search, chat settings, attachments, reasoning, math and diagra
 page is kept off the internet while they run. When a test fails, `playwright-report/` holds a trace of what the
 browser saw (`npx playwright show-report`). To watch them run: `npx playwright test --headed`, or `--ui`.
 
+## The model catalog
+
+The models Loam offers to download are in [`lib/catalog.json`](lib/catalog.json), smallest first. No code to touch:
+
+1. `npm run catalog -- qwen3.5:9b` prints what Ollama's registry says of a model: parameters, quantization, download
+   size, license. It downloads no model.
+2. Add the entry. Capabilities are those on the model's page in [Ollama's library](https://ollama.com/library); `goodFor`
+   is what someone would choose it for; `note` is a few plain words, without superlatives. Each field is described in
+   [`lib/catalog.schema.json`](lib/catalog.schema.json), which most editors read as you type.
+3. `npm run test:unit` checks the file, as CI does. `npm run catalog` alone compares every entry with the registry.
+
+A good catalog is short: a model earns its place by being the better choice for some computer or some use, and one that
+it replaces goes. The file ships with the app and is never fetched: a newer catalog comes with a newer release.
+
 ## Ground rules
 
 - **Three principles decide what gets built**: local-first, simple, hardware-aware (see the roadmap in the README).
