@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, closeSync, constants, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -88,8 +88,13 @@ export function moveDatabase(from: string, to: string, { rename = renameSync, re
         copy.close();
       }
       tidy();
+      // On the disk for good before the original goes: a power cut must not find neither of the two.
+      flush(part);
       if (existsSync(to)) throw new Error("there is a database there already");
       renameSync(part, to);
+      try {
+        flush(path.dirname(to)); // the new name too, where the system can
+      } catch {}
     } catch (inner) {
       rmSync(part, { force: true });
       tidy();
@@ -107,6 +112,15 @@ export function moveDatabase(from: string, to: string, { rename = renameSync, re
   } catch (e) {
     log(`Could not move the database from ${from} to ${to} (${e instanceof Error ? e.message : String(e)}): it stays where it is.`);
     return false;
+  }
+}
+
+function flush(file: string) {
+  const fd = openSync(file, statSync(file).isDirectory() ? "r" : "r+");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
   }
 }
 
@@ -155,7 +169,13 @@ export function openDatabase({
   const chosen = chosenDataDir(env);
   const dir = chosen ?? defaultDataDir(platform, env, home);
   // A new folder is for this user only.
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    accessSync(dir, constants.W_OK | constants.X_OK);
+  } catch (e) {
+    // SQLite would only say that it is "unable to open database file".
+    throw new Error(`Loam can't write in its data folder, ${dir} (${(e as NodeJS.ErrnoException).code ?? "error"}). Check its permissions, or choose another one with LOAM_DATA_DIR.`);
+  }
   const file = path.join(dir, DB_FILE);
   // Where a database from an earlier version may be: the same folder under the old name, and, when no folder
   // was chosen, the project's data/ folder (a chosen folder is used as it is).

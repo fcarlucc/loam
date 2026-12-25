@@ -1,7 +1,7 @@
 // Where the database lives (lib/data-dir.ts), and how one from an earlier version is moved there: whole, once,
 // and never when that could lose anything. Everything here happens in throwaway folders.
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -321,6 +321,20 @@ test("a link to a database kept elsewhere: the database is moved, not the link",
   assert.equal(file, join(m.newDir, "loam.db"));
   assert.equal(count(file), 30);
   assert.equal(prepare(m).file, file, "and the next start finds it there");
+});
+
+test("a data folder that can't be written is named, and the old database stays as it is", { skip: process.platform === "win32" || process.getuid() === 0 }, () => {
+  const m = machine();
+  write(m.oldFile, 5).close();
+  mkdirSync(m.newDir, { recursive: true });
+  chmodSync(m.newDir, 0o500);
+  try {
+    assert.throws(() => prepare(m), (e) => e.message.includes(m.newDir) && /can't write/.test(e.message));
+  } finally {
+    chmodSync(m.newDir, 0o700);
+  }
+  assert.equal(count(m.oldFile), 5);
+  assert.equal(count(prepare(m).file), 5, "and it moves once the folder can be written");
 });
 
 // Several copies of the app started in the same millisecond, each as its own process.
