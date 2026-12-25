@@ -47,6 +47,10 @@ for (const { name, colorScheme, width } of [
     await page.getByTitle("Choose model").click();
     await expectAccessible(page, "model picker");
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expectAccessible(page, "command palette");
+    await page.keyboard.press("Escape");
     await click(new RegExp(title));
     await expect(replies(page).first()).toBeVisible();
     await expectAccessible(page, "chat");
