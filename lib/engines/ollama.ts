@@ -16,6 +16,7 @@ type ChatChunk = {
   eval_count?: number;
   eval_duration?: number;
   prompt_eval_count?: number; // includes tokens reused from the cache
+  prompt_eval_cached_count?: number; // how many those are (newer versions)
   prompt_eval_duration?: number;
   load_duration?: number;
   total_duration?: number;
@@ -39,6 +40,10 @@ type ShowResponse = {
 };
 
 const perSecond = (count = 0, ns = 0) => (ns > 0 ? Math.round((count / (ns / 1e9)) * 10) / 10 : 0);
+
+// The reading speed. `prompt_eval_duration` is spent on the tokens really read, so the reused ones don't count: a model
+// whose template puts a text of its own before the message (Llama 3.2) reuses that text in every request.
+const readingSpeed = (c: ChatChunk) => perSecond(Math.max(0, (c.prompt_eval_count ?? 0) - (c.prompt_eval_cached_count ?? 0)), c.prompt_eval_duration);
 
 // Ollama's timings from the final chunk, as shown under a reply.
 export function toStats(c: ChatChunk, contextSize: number | undefined): ReplyStats {
@@ -222,14 +227,28 @@ export class OllamaEngine implements Engine {
 
   private async *events(source: ReadableStream<Uint8Array>, request: ChatRequest): AsyncGenerator<StreamEvent> {
     let last: ChatChunk | undefined;
-    for await (const part of readNdjson<ChatChunk>(source)) {
-      if (part.error) throw new Error(part.error);
-      if (part.message?.thinking) yield { type: "thinking", text: part.message.thinking };
-      if (part.message?.content) yield { type: "content", text: part.message.content };
-      if (part.done) last = part;
+    try {
+      for await (const part of readNdjson<ChatChunk>(source)) {
+        if (part.error) throw new Error(part.error);
+        if (part.message?.thinking) yield { type: "thinking", text: part.message.thinking };
+        if (part.message?.content) yield { type: "content", text: part.message.content };
+        if (part.done) last = part;
+      }
+    } catch (e) {
+      // A line that isn't JSON: the parser's own words mean nothing to the user.
+      throw e instanceof SyntaxError ? new Error(`${this.config.name} sent a reply the app can't read.`) : e;
     }
     // Without a final chunk (the stream ended early) the reply has no stats, like a stopped one.
-    yield { type: "done", ...(last ? { stats: toStats(last, (await this.loadedContextLength(request.model)) ?? request.contextLength) } : {}) };
+    if (!last) return yield { type: "done" };
+    const promptPerSecond = readingSpeed(last);
+    yield {
+      type: "done",
+      stats: toStats(last, (await this.loadedContextLength(request.model)) ?? request.contextLength),
+      timings: {
+        ...(promptPerSecond > 0 ? { promptPerSecond } : {}),
+        ...(last.load_duration !== undefined ? { loadMs: Math.round(last.load_duration / 1e6) } : {}),
+      },
+    };
   }
 
   async complete(request: ChatRequest): Promise<Completion> {
@@ -241,7 +260,7 @@ export class OllamaEngine implements Engine {
       content: data.message?.content ?? "",
       ...(data.message?.thinking ? { thinking: data.message.thinking } : {}),
       stats: toStats(data, request.contextLength),
-      promptPerSecond: perSecond(data.prompt_eval_count, data.prompt_eval_duration),
+      promptPerSecond: readingSpeed(data),
     };
   }
 

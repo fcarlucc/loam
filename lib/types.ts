@@ -1,3 +1,5 @@
+import type { BenchmarkDetails } from "./benchmark-types";
+
 import type { EngineFeatures } from "./engines/types";
 export type Role = "user" | "assistant";
 
@@ -151,4 +153,5 @@ export type BenchmarkResult = {
   loadMs: number;
   totalMs: number;
   protocol: number; // how it was measured (see lib/benchmark.ts)
+  details: BenchmarkDetails | null; // what was measured beyond the figures above, which are its medians
 };

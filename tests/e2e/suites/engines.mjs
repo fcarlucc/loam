@@ -204,10 +204,13 @@ export function enginesSuite(env) {
       assert.equal(bench.data.result.engine, env.openaiEngine);
       assert.equal(bench.data.result.cold, false, "nothing was unloaded, so it is not a cold start");
       assert.ok(bench.data.result.tokens > 0);
-      assert.equal(env.openai.lastChat().body.stream, false);
+      assert.deepEqual([bench.data.result.details.reading, bench.data.result.details.loadMs], [null, null], "what this server doesn't say");
+      assert.equal(env.openai.lastChat().body.stream, true);
       assert.deepEqual([env.openai.lastChat().body.temperature, env.openai.lastChat().body.seed, env.openai.lastChat().body.max_tokens], [0, 42, 300]);
       const listed = (await env.api.json("/api/benchmark")).data.results.find((r) => r.engine === env.openaiEngine);
       assert.equal(listed.model, "fake-7b");
+      const timed = await env.api.json("/api/benchmark", { method: "POST", body: { engine: env.openaiEngine, model: "timed-7b" } });
+      assert.deepEqual([timed.data.result.promptPerSecond, timed.data.result.tokensPerSecond], [640, 25], "llama.cpp says its speeds");
       await env.api.json("/api/benchmark", { method: "DELETE" });
     });
 

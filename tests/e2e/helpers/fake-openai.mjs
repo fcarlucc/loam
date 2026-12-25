@@ -10,6 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const OPENAI_MODELS = {
   "fake-7b": {}, // answers at once (see echo)
+  "timed-7b": { timings: { prompt_ms: 50, prompt_per_second: 640, predicted_per_second: 25 } }, // says its timings, like llama.cpp
   "slow-7b": { words: 80, wordMs: 50 }, // a 4-second reply, for stop and disconnect tests
   "loading-7b": { loadMs: 2500 }, // "loads the model" for 2.5 s before the first byte
   "flaky-7b": { fails: true }, // accepts the request, then streams an error instead of text
@@ -122,7 +123,7 @@ export async function startFakeOpenAI() {
           if (!chunk({ content: part })) return;
         }
         if (!chunk({}, "stop")) return;
-        if (body.stream_options?.include_usage) write(JSON.stringify({ id, object: "chat.completion.chunk", created, model, choices: [], usage }));
+        if (body.stream_options?.include_usage) write(JSON.stringify({ id, object: "chat.completion.chunk", created, model, choices: [], usage, ...(spec.timings ? { timings: spec.timings } : {}) }));
         write("[DONE]");
         res.end();
         entry.finished = true;
