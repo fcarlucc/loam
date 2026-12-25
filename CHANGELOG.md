@@ -27,6 +27,8 @@ things work.
 - **Benchmark modes**: quick, standard and extended, with the median, the range of the runs and the time to first
   token.
 - **Benchmark cards**: share the results as a picture, JSON or Markdown, made on this computer and sent nowhere.
+- **Blind comparison**: two of your models answer the same question unnamed, you say which is better, then the names
+  come out. Votes are kept only if you ask, on this computer.
 
 ### Changed
 
