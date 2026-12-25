@@ -4,6 +4,27 @@ For the owner of the project. Nothing is published by itself: a release is start
 The [Release workflow](../.github/workflows/release.yml) checks, builds and tests one file, and publishes exactly that
 file. The versions below are examples.
 
+**State: `loam-ai` has never been published.** The workflow can't publish it either, whatever is typed in its form,
+until npm has been told to trust it (step 4 below), and that is possible only once a first version exists.
+
+## The first publication, in order
+
+The details of each step are in the sections below.
+
+- [ ] `npm view loam-ai` answers 404: the name is still free.
+- [ ] The npm account exists, with two-factor authentication ([1](#once-before-the-first-release)).
+- [ ] The `npm-release` environment exists on GitHub, with you as required reviewer and only `main` allowed (2).
+- [ ] The version is chosen: **0.2.0 or later**. The tag `v0.1.0` belongs to the version before the package.
+- [ ] A pull request with the version in `package.json` and `package-lock.json`, its section in `CHANGELOG.md`, and
+      without the "not on npm yet" notes in the README and in INSTALL.md ([Prepare](#prepare)). CI green, merged.
+- [ ] A [rehearsal](#rehearse) from `main`, with `publish` off: green all through, `publish` skipped.
+- [ ] Its `npm-package` artifact downloaded, its checksum right, and tried with a throwaway data folder: a chat, Ctrl+C,
+      Ollama stopped.
+- [ ] `npm publish ./loam-ai-<version>.tgz --dry-run` lists what you expect, for the public registry.
+- [ ] The same file published by hand, without `--dry-run` (3), then `npm logout`.
+- [ ] [Verified](#verify) from an empty folder, tag pushed on the rehearsal's commit, GitHub release made.
+- [ ] Publishing access set to disallow tokens (5). The trusted publisher (4) when the second release is ready.
+
 ## Once, before the first release
 
 **1. The npm account.** Create it at [npmjs.com](https://www.npmjs.com) with two-factor authentication on, and keep the

@@ -4,7 +4,8 @@
 > released, and not before. Today Loam is installed from a clone of the repository: see
 > [Getting started](../README.md#getting-started).
 
-Loam runs on macOS and Linux. It needs:
+Loam runs on macOS and Linux. On Windows npm refuses the package (`EBADPLATFORM`): Loam hasn't been tried there yet.
+It needs:
 
 - **Node.js 24 or later, or 22 from 22.16 on**, from [nodejs.org](https://nodejs.org) or your package manager.
   Node.js 23 doesn't work: its SQLite has no full-text search.
@@ -135,6 +136,8 @@ chosen this way is the only place looked at: an `ollama-wrap.db` in it is rename
 | What you see | What to do |
 | --- | --- |
 | `Loam needs Node.js 24 or later, or 22 from 22.16 on` | Install a current Node.js, and open a new terminal |
+| `EBADPLATFORM` from npm | The package is for macOS and Linux only |
+| `Your chats can't be opened`, `written by a newer version of Loam` | An older Loam found the database of a newer one, and left it alone. [Update](#update), or go back to the backup made before |
 | `404` or `E404` from npm for `loam-ai` | The package isn't released yet: use a clone |
 | `loam: command not found` after a global install | npm's folder isn't on your `PATH`: add the `bin` folder inside what `npm prefix -g` prints |
 | `Port … is in use` | Choose another with `--port`, or leave it out |
@@ -144,6 +147,18 @@ chosen this way is the only place looked at: an `ollama-wrap.db` in it is rename
 | On Linux, models downloaded earlier are missing | They belong to Ollama's system service: start it with `sudo systemctl start ollama`, then Loam |
 | Loam stops an Ollama that other programs use (Homebrew) | `loam --no-ollama`, or `LOAM_OLLAMA=external loam` |
 | The chats are gone after moving from a clone | They are probably still in the clone: see [above](#moving-from-a-clone-to-the-package) |
+
+## Licenses
+
+Loam is under the [MIT license](../LICENSE). The package also contains the work of others, under their own licenses: all
+are listed, with their full text, in the `THIRD_PARTY_LICENSES.md` that comes with it.
+
+One of them isn't as permissive as the rest. The layout of some diagrams is made by
+[elkjs](https://github.com/kieler/elkjs), which comes with Mermaid and is under the
+[Eclipse Public License 2.0](https://www.eclipse.org/legal/epl-2.0/). Loam uses it unmodified, and its source code is
+[available from its authors](https://github.com/kieler/elkjs/tree/0.9.3).
+
+## Help
 
 For anything else, [open an issue](https://github.com/fcarlucc/loam/issues) with what the terminal says. Please leave
 your chats out of it.
