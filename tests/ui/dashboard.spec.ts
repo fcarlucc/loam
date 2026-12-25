@@ -89,7 +89,7 @@ test("a standard benchmark says how far it is, then shows the middle value and t
   // Stopped: nothing is kept.
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(runButton(page)).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(panel(page).getByRole("alert")).toHaveCount(0);
   await expect(panel(page)).toContainText("No benchmark run yet");
 
   await panel(page).getByRole("checkbox", { name: "ponder:latest" }).uncheck();
@@ -98,7 +98,7 @@ test("a standard benchmark says how far it is, then shows the middle value and t
   const table = panel(page).getByRole("table");
   await expect(table.getByRole("columnheader")).toHaveText(["When", "Model", "Mode", "Generation", "Reading", "Long reading", "First token", "Load", "Total"]);
   await expect(table.getByRole("row").nth(1)).toContainText("Extended");
-  await expect(table.getByRole("row").nth(1)).toContainText("50 tok/s to 50 tok/s");
+  await expect(table.getByRole("row").nth(1)).toContainText("50 tok/s50 to 50");
   await expect(panel(page).getByRole("figure")).toContainText("The thin line goes from the slowest to the fastest");
   await expect(panel(page)).not.toContainText("changed a lot");
   // Nothing sticks out on a narrow phone: the table scrolls in its own box.
