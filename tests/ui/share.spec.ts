@@ -140,7 +140,7 @@ test("a card of a benchmark that was really run here", async ({ page, api }) => 
   const [saved] = ((await api.json("/api/benchmark")).data as { results: BenchmarkResult[] }).results;
   expect(json).toMatchObject({ protocol: 2 });
   expect(json.models[0]).toMatchObject({ model: "fake:latest", mode: "standard", generation: { runs: 5 }, parameters: "1B", quantization: "Q4_0" });
-  expect(json.hardware.memoryBytes).toBe(saved.details!.hardware!.memoryBytes);
+  expect(json.hardware.memoryGb).toBe(Math.round(saved.details!.hardware!.memoryBytes / 1024 ** 3));
   expect((await save(page, "Save PNG")).content.readUInt32BE(16)).toBe(2400);
   await api.json("/api/benchmark", { method: "DELETE" });
 });
