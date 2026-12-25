@@ -126,13 +126,25 @@ are then marked **Remote**.
 
 ## Data and configuration
 
-Chats and settings live in `data/` (ignored by git). To back them up, copy the whole folder while the app is stopped:
-SQLite keeps recent changes in `ollama-wrap.db-wal` next to the database, so the `.db` file alone may be incomplete.
+Chats and settings live in one folder, outside the project:
+
+| System | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Loam` |
+| Linux | `~/.local/share/loam` (or `$XDG_DATA_HOME/loam`) |
+
+To back them up, copy the whole folder while the app is stopped: SQLite keeps recent changes in `loam.db-wal` next to
+the database, so the `.db` file alone may be incomplete.
+
+Earlier versions kept them in the project's `data/` folder. The first start of this version moves the database to
+the new folder, whole, and leaves a `MOVED.txt` behind saying where it went. If the database is in use by an older
+copy of the app nothing is moved until the next start, and two copies starting at once take turns (the empty
+`loam.lock` file in the folder is how). Make a copy of `data/` first, with the app stopped, if you want a backup.
 
 | Variable | Default | |
 | --- | --- | --- |
 | `OLLAMA_HOST_URL` | `http://localhost:11434` | Where the built-in Ollama is |
-| `OLLAMA_WRAP_DATA_DIR` | `data/` | Where chats and settings are stored |
+| `LOAM_DATA_DIR` | the folder above | Where chats and settings are stored (`OLLAMA_WRAP_DATA_DIR`, its old name, still works) |
 | `LOAM_OLLAMA` | worked out | `brew`, `serve` or `external`: how `npm run dev` starts and stops Ollama |
 | `LOAM_OLLAMA_BIN` | found on the `PATH` | The `ollama` command to run |
 | `ALLOW_REMOTE_ENGINES` | unset | `1` accepts engines on other machines |

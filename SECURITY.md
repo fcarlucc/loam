@@ -5,7 +5,8 @@ enforced, and how to report a problem.
 
 ## The promise
 
-- **Your chats stay on your machine.** Messages, attachments and settings are stored in a local SQLite database.
+- **Your chats stay on your machine.** Messages, attachments and settings are stored in a local SQLite database, in
+  a folder of your user account that the app creates for you alone (see "Data and configuration" in the README).
   Nothing is sent to a server, there is no account, no telemetry and no analytics.
 - **Only you can reach the app.** The server listens on `127.0.0.1`, so other devices on your network can't connect.
   When the app runs Ollama itself, Ollama is bound to the loopback too, and the app's power switch reaches the

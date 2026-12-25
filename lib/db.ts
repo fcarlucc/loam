@@ -1,8 +1,7 @@
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { BenchmarkDetails } from "./benchmark-types";
 import type { ArenaVote } from "./arena";
+import { openDatabase } from "./data-dir";
 import { migrate } from "./migrations";
 import { isKeepAlive, KEEP_ALIVE_DEFAULT, parseSettings } from "./settings";
 import type {
@@ -28,11 +27,9 @@ let migrated = false;
 
 function db() {
   if (!g.__db) {
-    // OLLAMA_WRAP_DATA_DIR lets the end-to-end tests use a throwaway database instead of your chats.
-    const dir = process.env.OLLAMA_WRAP_DATA_DIR || join(process.cwd(), "data");
-    mkdirSync(dir, { recursive: true });
-    // Another copy of the app may be writing: wait for it a moment instead of failing at once.
-    g.__db = new DatabaseSync(join(dir, "ollama-wrap.db"), { timeout: 5000 });
+    // The system's folder for app data, or the one LOAM_DATA_DIR names: the tests use a throwaway folder
+    // instead of your chats. A database from an earlier version is moved there first (lib/data-dir.ts).
+    g.__db = openDatabase({ log: (message) => console.log(`[loam] ${message}`) }).conn;
   }
   // Runs once per module load, so a hot reload also migrates the connection it inherits.
   if (!migrated) {

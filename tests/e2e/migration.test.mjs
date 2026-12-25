@@ -54,7 +54,8 @@ describe("a database from before engines", () => {
   const snapshot = {};
 
   before(async () => {
-    env.dataDir = await mkdtemp(join(tmpdir(), "ollama-wrap-migration-"));
+    env.dataDir = await mkdtemp(join(tmpdir(), "loam-migration-"));
+    // Under the name the file had then: the app gives it today's name (lib/data-dir.ts).
     const db = new DatabaseSync(join(env.dataDir, "ollama-wrap.db"));
     db.exec(await readFile(join(ROOT, "tests/e2e/fixtures/schema-before-engines.sql"), "utf8"));
     for (const table of TABLES) OLD_COLUMNS[table] = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
@@ -75,6 +76,13 @@ describe("a database from before engines", () => {
     await env.app?.stop();
     await env.ollama?.close();
     await rm(env.dataDir, { recursive: true, force: true });
+  });
+
+  it("renames the database file to today's name, in the same folder", async () => {
+    const { readdir } = await import("node:fs/promises");
+    // Next to it: SQLite's side files while the app runs, and the empty lock file the move leaves.
+    const files = (await readdir(env.dataDir)).filter((f) => !/-(wal|shm)$/.test(f) && f !== "loam.lock");
+    assert.deepEqual(files, ["loam.db"]);
   });
 
   it("keeps every row as it was, and attributes everything to Ollama", () => {
