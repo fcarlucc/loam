@@ -98,6 +98,11 @@ describe("a database from before engines", () => {
     assert.deepEqual(env.db.prepare("SELECT count(*) AS n FROM engines").get().n, 0, "the built-in Ollama needs no row");
   });
 
+  it("gives the database its schema version", () => {
+    // Before migrations had numbers every database said 0 (see lib/migrations.ts).
+    assert.ok(env.db.prepare("PRAGMA user_version").get().user_version >= 1);
+  });
+
   it("adds the compaction summary column, empty: no old chat is compacted", async () => {
     assert.ok(env.db.prepare("PRAGMA table_info(messages)").all().some((c) => c.name === "summary"));
     assert.equal(env.db.prepare("SELECT count(*) AS n FROM messages WHERE summary IS NOT NULL").get().n, 0);
