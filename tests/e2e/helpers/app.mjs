@@ -2,7 +2,7 @@
 // directory and a throwaway database, so the tests never touch your chats or your running app.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, utimes } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,9 +106,26 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
     },
     // Waits until the API answers, `route` included. On a slow disk the dev server says it is ready before it has
     // found every route, and answers 404 for the others until it has: a test about one route has to wait for it.
+    // On CI's macOS machines it sometimes stays that way (seen three times on 2026-12-25, with Next 16.3.8): it
+    // makes its list again only when a file changes, so after 10 seconds of 404 a file is marked as changed. That
+    // is said aloud, and if it doesn't help the wait ends there, since the reason must be another.
     async ready(timeout = 60_000, route) {
       let fatal;
       let last = "no answer";
+      let missingSince = 0;
+      let nudged = false;
+      const missing = async () => {
+        missingSince ||= Date.now();
+        const elapsed = Date.now() - missingSince;
+        if (elapsed > 10_000 && !nudged) {
+          nudged = true;
+          console.warn(`next dev has answered 404 for 10 s (${last}): marking a file as changed, so that it lists its routes again`);
+          const now = new Date();
+          await utimes(join(ROOT, "app/api/system/route.ts"), now, now);
+        }
+        if (elapsed > 30_000) fatal = `next dev doesn't find its routes, even after a file changed (${last})`;
+        return !!fatal;
+      };
       await waitFor(
         async () => {
           if (child.exitCode !== null) fatal = `dev.mjs exited with ${child.exitCode}`;
@@ -119,11 +136,12 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
           if (port === null) return false;
           const system = await fetch(`${app.url}/api/system`);
           last = `/api/system: ${system.status}`;
+          if (system.status === 404) return missing();
           if (!system.ok) return false;
           if (!route) return true;
           const { status } = await fetch(`${app.url}${route}`);
           last = `${route}: ${status}`;
-          return status !== 404;
+          return status === 404 ? missing() : true;
         },
         { timeout, what: () => `the app on port ${port} (last answer: ${last})\n${app.output}` },
       );
