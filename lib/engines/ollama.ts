@@ -16,6 +16,7 @@ type ChatChunk = {
   eval_count?: number;
   eval_duration?: number;
   prompt_eval_count?: number; // includes tokens reused from the cache
+  prompt_eval_cached_count?: number; // how many those are (newer versions)
   prompt_eval_duration?: number;
   load_duration?: number;
   total_duration?: number;
@@ -39,6 +40,10 @@ type ShowResponse = {
 };
 
 const perSecond = (count = 0, ns = 0) => (ns > 0 ? Math.round((count / (ns / 1e9)) * 10) / 10 : 0);
+
+// The reading speed. `prompt_eval_duration` is spent on the tokens really read, so the reused ones don't count: a model
+// whose template puts a text of its own before the message (Llama 3.2) reuses that text in every request.
+const readingSpeed = (c: ChatChunk) => perSecond(Math.max(0, (c.prompt_eval_count ?? 0) - (c.prompt_eval_cached_count ?? 0)), c.prompt_eval_duration);
 
 // Ollama's timings from the final chunk, as shown under a reply.
 export function toStats(c: ChatChunk, contextSize: number | undefined): ReplyStats {
@@ -230,7 +235,7 @@ export class OllamaEngine implements Engine {
     }
     // Without a final chunk (the stream ended early) the reply has no stats, like a stopped one.
     if (!last) return yield { type: "done" };
-    const promptPerSecond = perSecond(last.prompt_eval_count, last.prompt_eval_duration);
+    const promptPerSecond = readingSpeed(last);
     yield {
       type: "done",
       stats: toStats(last, (await this.loadedContextLength(request.model)) ?? request.contextLength),
@@ -250,7 +255,7 @@ export class OllamaEngine implements Engine {
       content: data.message?.content ?? "",
       ...(data.message?.thinking ? { thinking: data.message.thinking } : {}),
       stats: toStats(data, request.contextLength),
-      promptPerSecond: perSecond(data.prompt_eval_count, data.prompt_eval_duration),
+      promptPerSecond: readingSpeed(data),
     };
   }
 

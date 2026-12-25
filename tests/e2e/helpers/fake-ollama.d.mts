@@ -34,6 +34,7 @@ export type FakeOllama = {
   chats(): OllamaRequest[];
   lastChat(): OllamaRequest | undefined;
   since(n: number): OllamaRequest[];
+  reuse(tokens: number): void;
   failNext(list: boolean[]): void;
   pause(): Promise<void>;
   resume(): Promise<void>;

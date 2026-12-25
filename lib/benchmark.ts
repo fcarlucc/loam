@@ -7,7 +7,8 @@ import type { BenchmarkResult } from "./types";
 // measured in different ways are never taken for comparable. It is kept with every result.
 //   1  the same prompt every time. An engine that had just read it didn't read it again, but Ollama still counted
 //      its tokens: from the second run in a row on, the reading speed came out several times too high.
-//   2  a first line that changes at every run: the whole prompt is always read.
+//   2  a first line that changes at every run: the whole prompt is always read. What a model's own template puts before
+//      it may still be reused, and isn't counted in the reading speed, where the engine says how much it was.
 export const PROTOCOL = 2;
 export const PROMPT = "Explain in about 150 words how a refrigerator keeps food cold.";
 export const SAMPLING = { temperature: 0, seed: 42, maxTokens: 300 };

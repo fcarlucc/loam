@@ -233,6 +233,20 @@ export function settingsSuite(env) {
       await env.api.json("/api/benchmark", { method: "DELETE" });
     });
 
+    it("the tokens the engine reused don't count as read", async () => {
+      const bench = async () => (await env.api.json("/api/benchmark", { method: "POST", body: { model: MODEL } })).data.result;
+      const whole = await bench();
+      env.ollama.reuse(10);
+      const reused = await bench();
+      env.ollama.reuse(0);
+      const [{ promptTokens }] = reused.details.runs;
+      assert.equal(promptTokens, whole.details.runs[0].promptTokens, "the prompt is as long as before");
+      // The fake takes 100 ms to read, whatever the prompt.
+      assert.equal(whole.promptPerSecond, promptTokens * 10);
+      assert.equal(reused.promptPerSecond, (promptTokens - 10) * 10);
+      await env.api.json("/api/benchmark", { method: "DELETE" });
+    });
+
     it("a failed run is counted and the others go on; two in a row end the benchmark", async () => {
       const bench = async (mode, failures) => {
         env.ollama.failNext(failures);

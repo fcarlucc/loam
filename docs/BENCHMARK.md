@@ -29,7 +29,7 @@ The figures are in the last line of the answer. Loam reads it as a stream only t
 | Figure | How it is worked out from the answer |
 | --- | --- |
 | Generation, tok/s | `eval_count / eval_duration` |
-| Reading, tok/s | `prompt_eval_count / prompt_eval_duration` |
+| Reading, tok/s | `(prompt_eval_count - prompt_eval_cached_count) / prompt_eval_duration` |
 | Load | `load_duration` |
 | Total | `total_duration` |
 | First token | the time from sending the request to the first piece of text, reasoning included, on Loam's own clock |
@@ -91,6 +91,11 @@ from 100 to 999. It is a number of three digits, and not a random code, so that 
 tokens**: 31 with `gemma2:27b` and 35 with `qwen3.8:27b`, whatever the number (a random code of eight characters took 35
 to 36 and 38 to 40). The next number is the last one plus 367, going round: its first digit always changes, so nothing
 after `Run` can be reused.
+
+Some models have a text of their own that goes before the message: with `llama3.2:3b` it is 22 of the 43 tokens of the
+short prompt. It is the same in every request, so the engine does reuse it, and no change to the message can prevent
+that. Recent versions of Ollama say how many tokens were reused (`prompt_eval_cached_count`), and Loam leaves them out of the
+reading speed. An older version doesn't say it, and there the reading speed of such a model on the short prompt is too high.
 
 ### What to keep in mind
 
