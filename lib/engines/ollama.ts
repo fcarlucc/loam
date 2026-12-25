@@ -229,7 +229,16 @@ export class OllamaEngine implements Engine {
       if (part.done) last = part;
     }
     // Without a final chunk (the stream ended early) the reply has no stats, like a stopped one.
-    yield { type: "done", ...(last ? { stats: toStats(last, (await this.loadedContextLength(request.model)) ?? request.contextLength) } : {}) };
+    if (!last) return yield { type: "done" };
+    const promptPerSecond = perSecond(last.prompt_eval_count, last.prompt_eval_duration);
+    yield {
+      type: "done",
+      stats: toStats(last, (await this.loadedContextLength(request.model)) ?? request.contextLength),
+      timings: {
+        ...(promptPerSecond > 0 ? { promptPerSecond } : {}),
+        ...(last.load_duration !== undefined ? { loadMs: Math.round(last.load_duration / 1e6) } : {}),
+      },
+    };
   }
 
   async complete(request: ChatRequest): Promise<Completion> {

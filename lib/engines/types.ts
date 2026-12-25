@@ -26,7 +26,10 @@ export type ChatRequest = {
 };
 
 // A streamed reply, as the chat route forwards it to the page. A failure mid-stream is thrown by the iterator.
-export type StreamEvent = { type: "content"; text: string } | { type: "thinking"; text: string } | { type: "done"; stats?: ReplyStats };
+export type StreamEvent = { type: "content"; text: string } | { type: "thinking"; text: string } | { type: "done"; stats?: ReplyStats; timings?: ReplyTimings };
+
+// What only a benchmark needs to know of a reply. A figure the engine doesn't give is missing, never zero.
+export type ReplyTimings = { promptPerSecond?: number; loadMs?: number };
 
 // A whole reply at once (titles, benchmarks). `promptPerSecond` is the reading speed, when the engine measures it.
 export type Completion = { content: string; thinking?: string; stats: ReplyStats; promptPerSecond: number };

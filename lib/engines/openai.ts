@@ -140,7 +140,8 @@ export class OpenAIEngine implements Engine {
   }
 
   // Stats from the server's token counts. Speeds come from its timings when it has them (llama.cpp), else
-  // from the time the reply took here; there is no load time to report.
+  // from the time the reply took here (a short one can fit in a millisecond, hence performance.now); there is no load
+  // time to report.
   private stats(usage: Usage | null | undefined, timings: Timings | undefined, t: { start: number; first?: number; end: number }): ReplyStats | undefined {
     if (!usage) return undefined;
     const tokens = usage.completion_tokens ?? 0;
@@ -152,9 +153,14 @@ export class OpenAIEngine implements Engine {
       tokensPerSecond: round1(tokensPerSecond),
       promptTokens,
       loadMs: 0,
-      totalMs: t.end - t.start,
+      totalMs: Math.round(t.end - t.start),
       contextUsed: promptTokens + tokens,
     };
+  }
+
+  // The reading speed, which only llama.cpp says; 0 if unknown.
+  private reading(timings: Timings | undefined, promptTokens: number) {
+    return round1(timings?.prompt_per_second ?? (timings?.prompt_ms ? (promptTokens / timings.prompt_ms) * 1000 : 0));
   }
 
   private malformed() {
@@ -162,7 +168,7 @@ export class OpenAIEngine implements Engine {
   }
 
   async chat(request: ChatRequest): Promise<AsyncIterable<StreamEvent>> {
-    const start = Date.now();
+    const start = performance.now();
     const res = await this.post(request, true);
     return this.events(res.body!, start);
   }
@@ -183,31 +189,31 @@ export class OpenAIEngine implements Engine {
       const thought = delta?.reasoning_content ?? delta?.reasoning;
       // Generation starts with the first token of either kind: completion_tokens counts the reasoning too.
       if (thought) {
-        first ??= Date.now();
+        first ??= performance.now();
         yield { type: "thinking", text: thought };
       }
       if (delta?.content) {
-        first ??= Date.now();
+        first ??= performance.now();
         yield { type: "content", text: delta.content };
       }
       if (chunk.usage) usage = chunk.usage;
       if (chunk.timings) timings = chunk.timings;
     }
-    const stats = this.stats(usage, timings, { start, first, end: Date.now() });
-    yield { type: "done", ...(stats ? { stats } : {}) };
+    const stats = this.stats(usage, timings, { start, first, end: performance.now() });
+    const promptPerSecond = this.reading(timings, stats?.promptTokens ?? 0);
+    yield { type: "done", ...(stats ? { stats } : {}), ...(promptPerSecond > 0 ? { timings: { promptPerSecond } } : {}) };
   }
 
   async complete(request: ChatRequest): Promise<Completion> {
-    const start = Date.now();
+    const start = performance.now();
     const res = await this.post(request, false);
     const data = (await res.json().catch(() => null)) as Chunk | null;
     if (!data) throw this.malformed();
     if (data.error !== undefined) throw new EngineError(errorMessage(data) ?? `${this.config.name} reported an error.`, 502);
     const message = data.choices?.[0]?.message;
-    const end = Date.now();
+    const end = performance.now();
     const thinking = message?.reasoning_content ?? message?.reasoning;
     const stats = this.stats(data.usage ?? { prompt_tokens: 0, completion_tokens: 0 }, data.timings, { start, first: start, end })!;
-    const promptPerSecond = data.timings?.prompt_per_second ?? (data.timings?.prompt_ms ? (stats.promptTokens / data.timings.prompt_ms) * 1000 : 0);
-    return { content: message?.content ?? "", ...(thinking ? { thinking } : {}), stats, promptPerSecond: round1(promptPerSecond) };
+    return { content: message?.content ?? "", ...(thinking ? { thinking } : {}), stats, promptPerSecond: this.reading(data.timings, stats.promptTokens) };
   }
 }
