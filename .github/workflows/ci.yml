@@ -34,6 +34,21 @@ jobs:
       # with the real Ollama (Homebrew's service, `ollama serve`) run locally only: npm run test:e2e.
       - run: npm run test:lifecycle
 
+  oldest-node:
+    # The oldest Node.js that `engines` in package.json allows: node:sqlite changes between versions, and the API
+    # tests are what opens the database and searches it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run test:api
+
   test-ui:
     # Browser tests of the UI, against the app and a fake Ollama (see tests/ui).
     strategy:
