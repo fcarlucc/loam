@@ -74,7 +74,7 @@ body:
     id: node
     attributes:
       label: Node.js and browser
-      placeholder: Node 22.13, Firefox 140
+      placeholder: Node 22.16, Firefox 140
   - type: textarea
     id: logs
     attributes:
