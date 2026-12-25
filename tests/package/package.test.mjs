@@ -3,11 +3,12 @@
 // throwaway folder (LOAM_DATA_DIR), never in the system's.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { once } from "node:events";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, it } from "node:test";
 import { canConnect, exited, freePort, ROOT, waitFor } from "../e2e/helpers/app.mjs";
 import { startFakeOllama } from "../e2e/helpers/fake-ollama.mjs";
@@ -26,11 +27,11 @@ const started = [];
 const loam = (args, options = {}) => spawnSync(process.execPath, [bin, ...args], { encoding: "utf8", timeout: 30_000, ...options });
 
 // Starts the app from the package, in a folder of its own, like someone who typed `loam` anywhere.
-async function start({ args = [], env = {} } = {}) {
+async function start({ command = bin, args = [], env = {} } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "loam-cwd-"));
   const dataDir = mkdtempSync(join(tmpdir(), "loam-data-"));
   const port = await freePort();
-  const child = spawn(process.execPath, [bin, "--no-ollama", "-p", String(port), ...args], {
+  const child = spawn(process.execPath, [command, "--no-ollama", "-p", String(port), ...args], {
     cwd,
     stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, OLLAMA_HOST_URL: ollama.url, LOAM_DATA_DIR: dataDir, NO_COLOR: "1", FORCE_COLOR: "0", ...env },
@@ -198,6 +199,71 @@ describe("the npm package", () => {
     assert.equal(chats.length, 1);
     second.child.kill("SIGINT");
     assert.ok(await exited(second.child, 15_000));
+  });
+
+  it("an update installed over it finds the chats, and uninstalling leaves them", LONG, async () => {
+    const mine = mkdtempSync(join(tmpdir(), "loam update è "));
+    const dataDir = mkdtempSync(join(tmpdir(), "loam-data-"));
+    const npm = (...args) => {
+      const result = spawnSync("npm", [...args, "--offline", "--no-audit", "--no-fund", "--prefix", mine], { encoding: "utf8", cwd: mine });
+      assert.equal(result.status, 0, `npm ${args[0]} failed:\n${result.stdout}\n${result.stderr}`);
+      return result.stdout;
+    };
+    try {
+      // The next version: the same package under another number.
+      const next = join(mine, "next");
+      cpSync(join(prefix, "node_modules", "loam-ai"), next, { recursive: true });
+      const manifest = JSON.parse(readFileSync(join(next, "package.json"), "utf8"));
+      writeFileSync(join(next, "package.json"), JSON.stringify({ ...manifest, version: "99.0.0" }));
+      const packed = spawnSync("npm", ["pack", "--pack-destination", mine], { encoding: "utf8", cwd: next });
+      assert.equal(packed.status, 0, packed.stderr);
+
+      npm("install", TARBALL);
+      const command = join(mine, "node_modules", ".bin", "loam"); // npm's link, as it is typed
+      const first = await start({ command, env: { LOAM_DATA_DIR: dataDir } });
+      await chat(apiClient(first.url), { model: "fake:latest", content: "Written by the old version" });
+      first.child.kill("SIGINT");
+      assert.ok(await exited(first.child, 15_000));
+
+      npm("install", join(mine, "loam-ai-99.0.0.tgz"));
+      const second = await start({ command, env: { LOAM_DATA_DIR: dataDir } });
+      assert.match(second.output, /Loam 99\.0\.0/);
+      const { chats } = (await apiClient(second.url).json("/api/chats")).data;
+      assert.equal(chats.length, 1);
+      assert.match(JSON.stringify((await apiClient(second.url).json(`/api/chats/${chats[0].id}`)).data), /Written by the old version/);
+      second.child.kill("SIGINT");
+      assert.ok(await exited(second.child, 15_000));
+
+      npm("uninstall", "loam-ai");
+      assert.ok(!existsSync(command));
+      const db = new DatabaseSync(join(dataDir, "loam.db"));
+      assert.equal(db.prepare("SELECT count(*) AS n FROM messages").get().n, 2);
+      db.close();
+    } finally {
+      rmSync(mine, { recursive: true, force: true });
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("a database written by a newer Loam is left as it is, and the page and the terminal are told why", LONG, async () => {
+    const first = await start();
+    await chat(apiClient(first.url), { model: "fake:latest", content: "From the future" });
+    first.child.kill("SIGINT");
+    assert.ok(await exited(first.child, 15_000));
+    const file = join(first.dataDir, "loam.db");
+    const db = new DatabaseSync(file);
+    db.exec("PRAGMA user_version = 999; PRAGMA wal_checkpoint(TRUNCATE)");
+    db.close();
+    const before = readFileSync(file);
+
+    const second = await start({ env: { LOAM_DATA_DIR: first.dataDir } });
+    const answer = await apiClient(second.url).json("/api/chats");
+    assert.equal(answer.status, 500);
+    assert.match(answer.data.error, /written by a newer version of Loam .* Update Loam to open it/);
+    await waitFor(() => /written by a newer version of Loam/.test(second.output), { timeout: 5000, what: "the terminal to say so" });
+    second.child.kill("SIGINT");
+    assert.ok(await exited(second.child, 15_000));
+    assert.ok(readFileSync(file).equals(before), "the database is untouched");
   });
 
   describe("--check-update", () => {
