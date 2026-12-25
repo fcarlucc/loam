@@ -1,5 +1,6 @@
 // App-wide settings, usage dashboard, benchmark and the side-by-side comparison.
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { chat, readEvents } from "../helpers/http.mjs";
 
@@ -119,6 +120,30 @@ export function settingsSuite(env) {
       assert.equal(perModel.avgTokensPerSecond, 50);
       assert.equal(data.models.reduce((n, m) => n + m.replies, 0), expected.replies);
       await env.api.delete(`/api/chats/${a.id}`);
+    });
+
+    it("waits for another copy of the app that is writing, instead of failing", async () => {
+      const other = new DatabaseSync(env.app.dbPath);
+      other.exec("BEGIN IMMEDIATE");
+      const freed = setTimeout(() => other.exec("COMMIT"), 700);
+      try {
+        const { keepAlive } = (await env.api.json("/api/settings")).data;
+        assert.equal((await env.api.json("/api/settings", { method: "PUT", body: { keepAlive } })).status, 200);
+      } finally {
+        clearTimeout(freed);
+        other.close();
+      }
+    });
+
+    it("lists every benchmark run, not only the last ones", async () => {
+      const other = new DatabaseSync(env.app.dbPath);
+      const add = other.prepare("INSERT INTO benchmarks (engine, model, created_at, cold, tokens, tokens_per_second, prompt_per_second, load_ms, total_ms) VALUES ('ollama', ?, 1, 0, 1, 1, 1, 0, 1)");
+      for (let i = 0; i < 60; i++) add.run(i ? "often:1b" : "once:1b");
+      other.close();
+      const { results } = (await env.api.json("/api/benchmark")).data;
+      assert.equal(results.length, 60);
+      assert.equal(results.at(-1).model, "once:1b");
+      await env.api.json("/api/benchmark", { method: "DELETE" });
     });
 
     it("benchmarks a model with fixed settings, warm or cold", async () => {
