@@ -56,6 +56,28 @@ for (const { name, colorScheme, width } of [
     await expectAccessible(page, "chat");
     await click("Compare models");
     await expectAccessible(page, "compare");
+    await page.getByRole("tab", { name: "Blind" }).click();
+    await expectAccessible(page, "blind comparison");
+    // Two that take their time, to have the wait to look at.
+    for (const box of await page.getByRole("group", { name: "In the draw" }).getByRole("checkbox").all()) await box.uncheck();
+    for (const name of ["slow:latest", "ponder:latest"]) await page.getByRole("checkbox", { name }).check();
+    await page.getByRole("textbox", { name: "Question for the blind comparison" }).fill("hello");
+    await page.getByRole("textbox", { name: "Question for the blind comparison" }).press("Enter");
+    await expect(page.getByTestId("arena-progress")).toHaveText("Two models are answering…");
+    await expectAccessible(page, "blind comparison: waiting");
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expectAccessible(page, "blind comparison: over");
+    // Two quick ones, for the vote and what it reveals.
+    await page.getByRole("tab", { name: "Side by side" }).click();
+    await page.getByRole("tab", { name: "Blind" }).click();
+    for (const box of await page.getByRole("group", { name: "In the draw" }).getByRole("checkbox").all()) await box.uncheck();
+    for (const name of ["fake:latest", "seer:latest"]) await page.getByRole("checkbox", { name }).check();
+    await page.getByRole("textbox", { name: "Question for the blind comparison" }).fill("hello");
+    await page.getByRole("textbox", { name: "Question for the blind comparison" }).press("Enter");
+    await expect(page.getByRole("group", { name: "Which answer is better?" })).toBeVisible();
+    await expectAccessible(page, "blind comparison: vote");
+    await page.getByRole("button", { name: "A is better" }).click();
+    await expectAccessible(page, "blind comparison: revealed");
     await click("Usage & benchmark");
     await expect(page.getByRole("group", { name: /^Replies per day/ })).toBeVisible();
     await expectAccessible(page, "usage");

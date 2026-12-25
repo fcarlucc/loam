@@ -222,3 +222,21 @@ for (const [name, schema] of [["a new database", null], ["an old one", FIRST]]) 
     }
   });
 }
+
+test("3: the votes of the blind comparison get their table, with room for nothing else", () => {
+  const db = open();
+  migrate(db, MIGRATIONS.slice(0, 2));
+  db.exec(`INSERT INTO chats (id, title, model, created_at, updated_at) VALUES (1, 'Kept', 'm', 1, 1)`);
+  const before = all(db, "SELECT * FROM chats");
+  migrate(db, MIGRATIONS.slice(0, 3));
+  assert.equal(schemaVersion(db), 3);
+  assert.deepEqual(all(db, "SELECT * FROM chats"), before);
+  // Not the question, nor the answers: a column for them would have to be added here first.
+  assert.deepEqual(all(db, "PRAGMA table_info(arena_votes)").map((c) => c.name), ["id", "created_at", "engine_a", "model_a", "engine_b", "model_b", "vote"]);
+  const add = (vote) => db.prepare("INSERT INTO arena_votes (created_at, engine_a, model_a, engine_b, model_b, vote) VALUES (1, 'ollama', 'x', 'ollama', 'y', ?)").run(vote);
+  for (const vote of ["a", "b", "tie", "bad"]) add(vote);
+  assert.throws(() => add("c"), /CHECK constraint failed/);
+  assert.throws(() => add(null), /NOT NULL constraint failed/);
+  assert.equal(all(db, "SELECT * FROM arena_votes").length, 4);
+  db.close();
+});

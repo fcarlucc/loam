@@ -9,7 +9,7 @@ import type { CatalogModel } from "@/lib/catalog";
 import type { ChatSettings, ChatSummary, EngineModels, ModelChoice, ModelInfo } from "@/lib/types";
 import { Chat, type ChatHandle } from "./Chat";
 import { type Command, CommandPalette, type PaletteMode, ShortcutsDialog } from "./CommandPalette";
-import { CompareView } from "./CompareView";
+import { type CompareMode, CompareView } from "./CompareView";
 import { type DashboardTab, DashboardView } from "./DashboardView";
 import { DiscoverView } from "./DiscoverView";
 import { EnginesDialog } from "./EnginesDialog";
@@ -69,6 +69,7 @@ function paletteItems({
     { id: "composer", group: "Actions", label: "Focus the message box", keys: keysOf("focusComposer"), keywords: "write type" },
     { id: "discover", group: "Go to", label: "Discover models", keywords: "download find catalog recommended fit memory" },
     { id: "compare", group: "Go to", label: "Compare models", keywords: "side by side" },
+    { id: "blind", group: "Go to", label: "Blind comparison", keywords: "arena vote hidden names judge" },
     { id: "dashboard", group: "Go to", label: "Usage & benchmark", keywords: "stats speed dashboard" },
     { id: "benchmark", group: "Go to", label: "Run a benchmark", keywords: "measure speed tokens per second fast" },
     ...(canManageModels ? [{ id: "models", group: "Go to", label: "Models & memory", keywords: "download delete unload" }] : []),
@@ -122,6 +123,8 @@ export function AppShell() {
   const [screen, setScreen] = useState<"chat" | "discover" | "compare" | "dashboard">("chat");
   // The dashboard's tab is kept here, so that it is found as it was left, and a command can open one directly.
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("overview");
+  // So is how models are compared: with their names, or blind.
+  const [compareMode, setCompareMode] = useState<CompareMode>("side-by-side");
   // Lives here, not in Chat, so the settings sidebar stays open when another chat is opened.
   // Only Chat (rendered after hydration) reads it, so reading storage during the first render is safe.
   const [settingsOpen, setSettingsOpen] = useState(() => {
@@ -374,7 +377,14 @@ export function AppShell() {
       compact: () => chatRef.current?.compact(),
       composer: focusComposer,
       discover: () => setScreen("discover"),
-      compare: () => setScreen("compare"),
+      compare: () => {
+        setCompareMode("side-by-side");
+        setScreen("compare");
+      },
+      blind: () => {
+        setCompareMode("blind");
+        setScreen("compare");
+      },
       dashboard: () => setScreen("dashboard"),
       benchmark: () => {
         setDashboardTab("benchmark");
@@ -468,7 +478,18 @@ export function AppShell() {
             onOpenSidebar={() => setMobileOpen(true)}
           />
         ) : screen === "compare" ? (
-          <CompareView engines={engines} defaultChoice={choice} onClose={() => setScreen("chat")} onOpenSidebar={() => setMobileOpen(true)} />
+          <CompareView engines={engines} defaultChoice={choice} mode={compareMode}
+            onMode={setCompareMode}
+            onContinued={(chat) => {
+              setScreen("chat");
+              openBranch(chat);
+              choose({ engine: chat.engine, model: chat.model });
+              // The model gives the chat a title, as it does to any other after its first reply.
+              void fetch(`/api/chats/${chat.id}/title`, { method: "POST" })
+                .then(refreshChats)
+                .catch(() => {});
+            }}
+            onClose={() => setScreen("chat")} onOpenSidebar={() => setMobileOpen(true)} />
         ) : (
           defaults && (
             <Chat

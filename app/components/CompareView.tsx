@@ -1,36 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { QUESTION_MAX, QUESTION_TOO_LONG } from "@/lib/compare";
 import { formatDuration } from "@/lib/format";
-import { readNdjson } from "@/lib/ndjson";
 import { notify, snippet, userIsAway } from "@/lib/notify";
-import type { ChatEvent, EngineModels, ModelChoice, ReplyStats } from "@/lib/types";
+import type { ChatSummary, EngineModels, ModelChoice } from "@/lib/types";
+import { ArenaView } from "./ArenaView";
 import { TypingDots } from "./Chat";
 import { MenuIcon, SendIcon, StopIcon, XIcon } from "./icons";
 import { Markdown } from "./Markdown";
 import { Reasoning } from "./Reasoning";
 import { StatsLine } from "./StatsLine";
+import { type Contender, type Phase, phaseOf, useComparison } from "./useComparison";
 
-type Answer = {
-  choice: ModelChoice;
-  model: string; // as shown: the model, and its engine when there are several
-  text: string;
-  thinking: string; // what a reasoning model thought before answering, when the engine sends it
-  stats?: ReplyStats;
-  status: "waiting" | "streaming" | "done" | "stopped" | "error";
-  error?: string;
-  askedAt?: number; // when the question went to this model
-  thinkingAt?: number; // when its reasoning began
-  writingAt?: number; // when the first words of the answer came
-};
-
-// What a model is doing, as far as the app can tell: an answer that streams has first nothing to show (the
-// engine loads the model and reads the prompt), then perhaps reasoning, then the answer itself.
-export type Phase = "waiting" | "starting" | "thinking" | "writing" | "done" | "stopped" | "error";
-export function phaseOf(a: Pick<Answer, "status" | "text" | "thinking">): Phase {
-  if (a.status !== "streaming") return a.status;
-  return a.text ? "writing" : a.thinking ? "thinking" : "starting";
-}
+export type CompareMode = "side-by-side" | "blind";
+const MODES: { id: CompareMode; label: string }[] = [
+  { id: "side-by-side", label: "Side by side" },
+  { id: "blind", label: "Blind" },
+];
 
 const PHASE_LABEL: Record<Phase, string> = {
   waiting: "Waiting for the other model…",
@@ -70,87 +57,33 @@ const selectClass =
 // A model of an engine as a <select> value (a model name can hold anything but a line break).
 const keyOf = (c: ModelChoice) => `${c.engine}\n${c.model}`;
 
-// Same prompt to two models, answers side by side. The models run one after the other so only one
-// has to be loaded at a time; nothing is saved to the chat history.
+// Every model of every engine that answers, named with its engine when there are several engines.
+const contenders = (engines: EngineModels[]): (Contender & { key: string })[] =>
+  engines.flatMap((e) =>
+    e.models.map((model) => ({ key: keyOf({ engine: e.id, model }), choice: { engine: e.id, model }, label: engines.length > 1 ? `${model} · ${e.name}` : model })),
+  );
+
+// Two ways of comparing two models on the same question: side by side, with their names, or blind (ArenaView).
 export function CompareView({
   engines,
   defaultChoice,
+  mode,
+  onMode,
+  onContinued,
   onClose,
   onOpenSidebar,
 }: {
   engines: EngineModels[];
   defaultChoice: ModelChoice;
+  mode: CompareMode;
+  onMode: (mode: CompareMode) => void;
+  onContinued: (chat: ChatSummary) => void; // a chat was made of one of the answers
   onClose: () => void;
   onOpenSidebar: () => void;
 }) {
-  // Every model of every engine that answers, named with its engine when there are several engines.
-  const options = engines.flatMap((e) =>
-    e.models.map((model) => ({ key: keyOf({ engine: e.id, model }), choice: { engine: e.id, model }, label: engines.length > 1 ? `${model} · ${e.name}` : model })),
-  );
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const options = contenders(engines);
   const anyOnline = engines.some((e) => e.online);
-  const [modelA, setModelA] = useState(() => (options.some((o) => o.key === keyOf(defaultChoice)) ? keyOf(defaultChoice) : (options[0]?.key ?? "")));
-  const [modelB, setModelB] = useState(() => options.find((o) => o.key !== keyOf(defaultChoice))?.key ?? modelA);
-  const [prompt, setPrompt] = useState("");
-  const [asked, setAsked] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Answer[] | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  const running = answers?.some((a) => a.status === "waiting" || a.status === "streaming") ?? false;
-  const ready = anyOnline && !!modelA && !!modelB && !running;
-
-  const update = (i: number, change: (a: Answer) => Answer) =>
-    setAnswers((list) => list && list.map((a, j) => (j === i ? change(a) : a)));
-
-  async function ask(i: number, choice: ModelChoice, content: string, signal: AbortSignal) {
-    update(i, (a) => ({ ...a, status: "streaming", askedAt: Date.now() }));
-    const res = await fetch("/api/compare", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ engine: choice.engine, model: choice.model, content }),
-      signal,
-    });
-    if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error ?? "Something went wrong");
-    for await (const event of readNdjson<ChatEvent>(res.body)) {
-      if (event.type === "error") throw new Error(event.message);
-      if (event.type === "thinking") update(i, (a) => ({ ...a, thinking: a.thinking + event.text, thinkingAt: a.thinkingAt ?? Date.now() }));
-      if (event.type === "delta") update(i, (a) => ({ ...a, text: a.text + event.text, writingAt: a.writingAt ?? Date.now() }));
-      if (event.type === "done") update(i, (a) => ({ ...a, stats: event.stats, status: "done" }));
-    }
-  }
-
-  async function run() {
-    const content = prompt.trim();
-    if (!ready || !content) return;
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setAsked(content);
-    setPrompt("");
-    const pair = [modelA, modelB].map((key) => options.find((o) => o.key === key)).filter((o) => o !== undefined);
-    if (pair.length < 2) return;
-    setAnswers(pair.map((o) => ({ choice: o.choice, model: o.label, text: "", thinking: "", status: "waiting" })));
-    for (const [i, o] of pair.entries()) {
-      if (controller.signal.aborted) {
-        update(i, (a) => ({ ...a, status: "stopped" }));
-        continue;
-      }
-      try {
-        await ask(i, o.choice, content, controller.signal);
-      } catch (e) {
-        update(i, (a) =>
-          controller.signal.aborted
-            ? { ...a, status: "stopped" }
-            : { ...a, status: "error", error: e instanceof Error ? e.message : "Something went wrong" },
-        );
-      }
-    }
-    // Both answers are in while the user was in another app or tab: tell them, if they asked for it.
-    if (!controller.signal.aborted && userIsAway()) {
-      notify({ title: "Comparison ready", body: `${pair[0].label} vs ${pair[1].label} · ${snippet(content, 80)}` });
-    }
-  }
-
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 md:px-5">
@@ -162,6 +95,35 @@ export function CompareView({
           <MenuIcon />
         </button>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-muted">Compare models</h1>
+        <div
+          ref={tabsRef}
+          role="tablist"
+          aria-label="How to compare"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            e.preventDefault();
+            const to = mode === "blind" ? 0 : 1;
+            onMode(MODES[to].id);
+            // After the panel has opened: its question box asks for the focus, which is right for a click only.
+            requestAnimationFrame(() => tabsRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus());
+          }}
+          className="flex rounded-lg border border-border bg-surface-2 p-0.5"
+        >
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              role="tab"
+              id={`compare-tab-${m.id}`}
+              aria-selected={mode === m.id}
+              aria-controls="compare-panel"
+              tabIndex={mode === m.id ? 0 : -1}
+              onClick={() => onMode(m.id)}
+              className={`rounded-md px-2.5 py-1 text-xs transition-colors ${mode === m.id ? "bg-surface font-medium text-fg shadow-card" : "text-muted hover:text-fg"}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
         <button
           onClick={onClose}
           aria-label="Close comparison"
@@ -171,7 +133,41 @@ export function CompareView({
           <XIcon width={16} height={16} />
         </button>
       </header>
+      <div role="tabpanel" id="compare-panel" aria-labelledby={`compare-tab-${mode}`} className="flex min-h-0 flex-1 flex-col">
+        {mode === "blind" ? (
+          <ArenaView options={options} anyOnline={anyOnline} onContinued={onContinued} />
+        ) : (
+          <SideBySide options={options} anyOnline={anyOnline} defaultChoice={defaultChoice} />
+        )}
+      </div>
+    </div>
+  );
+}
 
+// Same prompt to two models of the user's choice, answers side by side as they are written; nothing is saved to
+// the chat history.
+function SideBySide({ options, anyOnline, defaultChoice }: { options: (Contender & { key: string })[]; anyOnline: boolean; defaultChoice: ModelChoice }) {
+  const [modelA, setModelA] = useState(() => (options.some((o) => o.key === keyOf(defaultChoice)) ? keyOf(defaultChoice) : (options[0]?.key ?? "")));
+  const [modelB, setModelB] = useState(() => options.find((o) => o.key !== keyOf(defaultChoice))?.key ?? modelA);
+  const [prompt, setPrompt] = useState("");
+  const { asked, answers, running, run: compare, stop } = useComparison();
+  const tooLong = prompt.trim().length > QUESTION_MAX;
+  const ready = anyOnline && !!modelA && !!modelB && !running && !tooLong;
+
+  async function run() {
+    const content = prompt.trim();
+    const pair = [modelA, modelB].map((key) => options.find((o) => o.key === key)).filter((o) => o !== undefined);
+    if (!ready || !content || pair.length < 2) return;
+    setPrompt("");
+    const outcome = await compare(pair, content);
+    // Both answers are in while the user was in another app or tab: tell them, if they asked for it.
+    if (outcome !== "stopped" && userIsAway()) {
+      notify({ title: "Comparison ready", body: `${pair[0].label} vs ${pair[1].label} · ${snippet(content, 80)}` });
+    }
+  }
+
+  return (
+    <>
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5">
         <select value={modelA} onChange={(e) => setModelA(e.target.value)} disabled={running} aria-label="Model A" className={selectClass}>
           {options.map((o) => (
@@ -244,6 +240,11 @@ export function CompareView({
       </div>
 
       <div className="shrink-0 px-4 pb-4 pt-2">
+        {tooLong && (
+          <p role="alert" className="mb-2 text-center text-sm text-danger">
+            {QUESTION_TOO_LONG}
+          </p>
+        )}
         <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-border surface-glossy p-2 focus-within:border-accent">
           <textarea
             value={prompt}
@@ -263,7 +264,7 @@ export function CompareView({
           />
           {running ? (
             <button
-              onClick={() => abortRef.current?.abort()}
+              onClick={stop}
               aria-label="Stop"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-2 text-fg hover:border-accent"
             >
@@ -281,6 +282,6 @@ export function CompareView({
           )}
         </div>
       </div>
-    </div>
+    </>
   );
 }

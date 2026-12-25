@@ -1,4 +1,5 @@
 import { isModelId } from "@/lib/catalog";
+import { QUESTION_MAX, QUESTION_TOO_LONG } from "@/lib/compare";
 import { getDefaults, getKeepAlive } from "@/lib/db";
 import { acceptsModel, engineFailure, type ModelMessage, resolveEngine, type StreamEvent } from "@/lib/engines";
 import { jsonError, readJson } from "@/lib/http";
@@ -9,7 +10,8 @@ import type { ChatEvent } from "@/lib/types";
 export async function POST(request: Request) {
   const { engine: engineId, model, content } = await readJson(request);
   if (typeof model !== "string" || !isModelId(model)) return jsonError("Invalid model name", 400);
-  if (typeof content !== "string" || !content.trim() || content.length > 20000) return jsonError("Invalid prompt", 400);
+  if (typeof content !== "string" || !content.trim()) return jsonError("Invalid prompt", 400);
+  if (content.trim().length > QUESTION_MAX) return jsonError(QUESTION_TOO_LONG, 400);
   const engine = resolveEngine(engineId);
   if (engine instanceof Response) return engine;
   if (!acceptsModel(engine, model)) return jsonError("Invalid model name", 400);
