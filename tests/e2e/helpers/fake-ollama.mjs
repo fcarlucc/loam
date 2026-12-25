@@ -227,6 +227,12 @@ export async function startFakeOllama({ port: wanted = 0 } = {}) {
     since: (n) => requests.slice(n), // requests made after `requests.length` was n
     pause: stopListening, // Ollama "stopped": connections are refused
     resume: listen,
+    // As if no model had been downloaded yet, and back to the usual ones.
+    forgetModels: () => installed.clear(),
+    restoreModels: () => {
+      installed.clear();
+      for (const [name, m] of Object.entries(MODELS)) installed.set(name, { ...m });
+    },
     close: stopListening,
   };
 }

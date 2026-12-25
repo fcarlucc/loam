@@ -123,7 +123,7 @@ export type SearchHit = {
 export type GpuInfo = { name: string | null; memoryBytes: number };
 // `platform` is Node's process.platform ("darwin" on a Mac, "linux", "win32") and `arch` its process.arch
 // ("arm64" on Apple silicon, "x64" on an Intel Mac). `gpu` is null on a Mac, and where no graphics card was found.
-export type SystemInfo = { chip: string | null; memoryBytes: number; platform: string; arch: string; gpu: GpuInfo | null };
+export type SystemInfo = { chip: string | null; memoryBytes: number; platform: string; arch: string; gpu: GpuInfo | null; ollamaMissing?: boolean };
 
 export type Usage = {
   totals: { chats: number; sent: number; replies: number; tokens: number; generatingMs: number };

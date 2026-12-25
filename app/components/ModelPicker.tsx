@@ -106,7 +106,7 @@ export function ModelPicker({
     "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-surface-2 focus-visible:bg-surface-2";
   const headingClass = "flex items-center gap-1.5 px-2.5 pb-1 text-xs font-medium uppercase tracking-wide text-muted";
 
-  const label = choice.model || (current ? (current.online ? "No model" : current.builtin ? "Ollama stopped" : `${current.name} offline`) : "No engine");
+  const label = choice.model || (current ? (current.online ? "No model" : current.builtin ? "Ollama stopped" : `${current.name} offline`) : engines.length > 0 ? "No model" : "No engine");
 
   return (
     <div

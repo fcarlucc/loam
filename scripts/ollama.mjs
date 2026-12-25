@@ -70,6 +70,10 @@ export function chooseMode({ disabled, forced, url, brew, up, bin }) {
   return "external";
 }
 
+// Is it certain that this computer has no Ollama? Only then may the page say that one must be installed: an
+// address on another machine, or an Ollama that is merely stopped, is a different matter.
+export const ollamaMissing = ({ url, brew, bin }) => isLoopbackUrl(url) && !brew && !bin;
+
 export async function isUp(url) {
   try {
     return (await fetch(`${url}/api/version`, { signal: AbortSignal.timeout(1000) })).ok;
@@ -187,7 +191,7 @@ export async function createOllama({ url, disabled, log }) {
   function env() {
     if (mode === "serve") return { LOAM_OLLAMA_POWER: "launcher", LOAM_OLLAMA_CONTROL: control?.path ?? "", LOAM_OLLAMA_URL: url };
     // Homebrew's service can be switched from the app whoever started it.
-    return { LOAM_OLLAMA_POWER: mode === "brew" || brew ? "brew" : "none" };
+    return { LOAM_OLLAMA_POWER: mode === "brew" || brew ? "brew" : "none", ...(ollamaMissing({ url, brew, bin }) ? { LOAM_OLLAMA_MISSING: "1" } : {}) };
   }
 
   // Frees the memory of an Ollama that stays up. On this machine only: a remote one may serve other people.
