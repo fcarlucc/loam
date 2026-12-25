@@ -158,6 +158,7 @@ export function InstallDialog({
             </h2>
             <div
               role="progressbar"
+              aria-labelledby="install-title"
               aria-valuenow={percent ?? undefined}
               aria-valuemin={0}
               aria-valuemax={100}

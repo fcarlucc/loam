@@ -120,7 +120,7 @@ export async function startFakeOllama({ port: wanted = 0 } = {}) {
         };
         write({ status: "pulling manifest" });
         for (let done = 250_000; done <= 1_000_000; done += 250_000) {
-          await sleep(40);
+          await sleep(name.startsWith("large") ? 1000 : 40); // long enough to be looked at, or cut off
           if (!write({ status: "pulling sha256:abc", digest: "sha256:abc", total: 1_000_000, completed: done })) return;
         }
         write({ status: "verifying sha256 digest" });
