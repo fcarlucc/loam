@@ -28,6 +28,7 @@ things work.
   Mac or a computer without a supported card. The label is an estimate from the model's size, and says so.
 - **A database written by a newer Loam is refused** with a message that says so, and left untouched.
 - **The roadmap** is now organised around three principles: local-first, simple, hardware-aware.
+- **The benchmark has a tab of its own** next to usage and history, and a command in the palette.
 
 ### Fixed
 
