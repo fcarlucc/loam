@@ -30,6 +30,8 @@ things work.
 - **A database written by a newer Loam is refused** with a message that says so, and left untouched.
 - **The roadmap** is now organised around three principles: local-first, simple, hardware-aware.
 - **The benchmark has a tab of its own** next to usage and history, and a command in the palette.
+- **The models offered for download** are up to date, with their capabilities and licences, in a file anyone can
+  propose a change to.
 
 ### Fixed
 
