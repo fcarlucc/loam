@@ -21,6 +21,7 @@ things work.
 - **Math and diagrams** in replies (KaTeX and Mermaid), drawn in the app with nothing fetched from the internet.
 - **Compare says what each model is doing** (starting, thinking, writing), with the time passing, and shows its
   reasoning.
+- **A guide for the first run**: how to get an engine, start it, and choose a first model that suits the computer.
 
 ### Changed
 
