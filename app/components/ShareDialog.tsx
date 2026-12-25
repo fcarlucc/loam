@@ -43,6 +43,8 @@ export function ShareDialog({ results, onClose }: { results: BenchmarkResult[]; 
     };
   }, []);
 
+  // In the order of the card, the fastest first.
+  const listed = useMemo(() => [...results].sort((a, b) => b.tokensPerSecond - a.tokensPerSecond), [results]);
   const picked = useMemo(() => results.filter((r) => chosen.includes(r.id)), [results, chosen]);
   const hardware = commonHardware(picked);
   const data = useMemo(() => cardData(picked, { hardware: withHardware }), [picked, withHardware]);
@@ -106,7 +108,8 @@ export function ShareDialog({ results, onClose }: { results: BenchmarkResult[]; 
 
           <fieldset className="flex min-w-0 flex-col gap-1.5">
             <legend className="mb-1.5 text-xs font-medium text-muted">Models on the card, up to {CARD_MAX_MODELS}</legend>
-            {results.map((r) => {
+            <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+            {listed.map((r) => {
               const checked = chosen.includes(r.id);
               const excluded = whyExcluded(r, protocol);
               return (
@@ -130,6 +133,7 @@ export function ShareDialog({ results, onClose }: { results: BenchmarkResult[]; 
                 </div>
               );
             })}
+            </div>
             {full && results.length > CARD_MAX_MODELS && <p className="text-xs text-muted">The card is full. Untick a model to choose another.</p>}
           </fieldset>
 

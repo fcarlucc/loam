@@ -38,6 +38,10 @@ export function fitMono(text: string, size: number, width: number) {
   return `${cut.replace(/[\s:._-]+$/, "")}…`;
 }
 
+// A name too long for its place loses the publisher first ("hf.co/someone/"), since the model is what the card is about.
+const fitName = (name: string, size: number, width: number) =>
+  fitMono(monoWidth(name, size) <= width ? name : (name.split("/").at(-1) || name), size, width);
+
 // The first parts of a line that fit in this many characters: the most important ones come first.
 function joinWithin(parts: (string | null | false | undefined)[], max: number) {
   let line = "";
@@ -64,8 +68,9 @@ function bar(x: number, y: number, width: number, height: number, m: CardModel, 
   const { median, min, max, runs } = m.generation;
   const at = (n: number) => Math.round((x + (n / scale) * width) * 10) / 10;
   const middle = y + height / 2;
+  const steady = at(max) - at(min) < 6; // too close for two ends: one mark
   const range =
-    runs > 1 ? `<path d="M${at(min)} ${middle}H${at(max)}M${at(min)} ${y - 4}V${y + height + 4}M${at(max)} ${y - 4}V${y + height + 4}" stroke="${c.fg}" stroke-width="2.5" fill="none"/>` : "";
+    runs > 1 && steady ? `<path d="M${at(median)} ${y - 4}V${y + height + 4}" stroke="${c.fg}" stroke-width="2.5"/>` : runs > 1 ? `<path d="M${at(min)} ${middle}H${at(max)}M${at(min)} ${y - 4}V${y + height + 4}M${at(max)} ${y - 4}V${y + height + 4}" stroke="${c.fg}" stroke-width="2.5" fill="none"/>` : "";
   return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="3" fill="${c.track}"/><rect x="${x}" y="${y}" width="${Math.max(3, at(median) - x)}" height="${height}" rx="3" fill="${fill}"/>${range}`;
 }
 
@@ -75,17 +80,21 @@ const brand = (c: Colors) => `<g transform="translate(${LEFT} 48) scale(${56 / 1
 <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="98"><path d="M543,233V487H797" stroke="#bf3229"/><path d="M403,233V627H797" stroke="#e4443a"/><path d="M263,233V767H797" stroke="url(#top)"/></g></g>
 ${text(LEFT + 72, 87, "Loam", { size: 32, weight: 600, fill: c.fg, spacing: -0.6 })}`;
 
-// Top right: the computer, if the user shares it, and the engine, if it is one for all.
+// Top right: the computer, if the user shares it, and the engine, if it is one for all. A computer with a long name
+// takes both lines, so that its graphics card, which matters most to the speed, is never what gets cut.
 function context(data: CardData, c: Colors) {
   const engine = commonEngine(data);
-  const hardware = data.hardware ? cut(hardwareText(data.hardware), 68) : "";
+  const h = data.hardware;
+  const whole = h ? hardwareText(h) : "";
+  const [first, second] =
+    h && whole.length > 72 ? [hardwareText({ ...h, gpu: null, os: null }), [hardwareText({ ...h, chip: null, memoryGb: null }), engine].filter(Boolean).join(" · ")] : [whole, engine];
   const style = { size: 24, anchor: "end" } as const;
-  if (hardware && engine) return text(RIGHT, 70, hardware, { ...style, fill: c.fg }) + text(RIGHT, 102, engine, { ...style, fill: c.muted });
-  return hardware || engine ? text(RIGHT, 85, hardware || engine, { ...style, fill: hardware ? c.fg : c.muted }) : "";
+  if (first && second) return text(RIGHT, 70, cut(first, 72), { ...style, fill: c.fg }) + text(RIGHT, 102, cut(second, 72), { ...style, fill: c.muted });
+  return first || second ? text(RIGHT, 85, first || second, { ...style, fill: first ? c.fg : c.muted }) : "";
 }
 
 function footer(data: CardData, c: Colors) {
-  const how = [runsText(data), modeText(data), `Protocol ${data.protocol}`, dateText(data)].filter(Boolean).join(" · ");
+  const how = joinWithin([runsText(data), `Protocol ${data.protocol}`, dateText(data), modeText(data)], 74);
   return rule(546, c) + text(LEFT, 588, how, { size: 22, fill: c.muted }) + text(RIGHT, 588, CARD_SOURCE, { size: 22, fill: c.muted, anchor: "end" });
 }
 
@@ -114,9 +123,9 @@ function oneModel(data: CardData, c: Colors) {
   const rowHeight = 56;
   const top = 278 - (stats.length * rowHeight) / 2; // centred on the block to its left
   return [
-    text(LEFT, 188, fitMono(m.model, size, width), { size, weight: 500, mono: true, fill: c.fg }),
+    text(LEFT, 188, fitName(m.model, size, width), { size, weight: 500, mono: true, fill: c.fg }),
     sub && text(LEFT, 228, sub, { size: 24, fill: c.muted }),
-    headline(LEFT - 6, sub ? 392 : 372, g.median, 176, c),
+    headline(LEFT - 6, 390, g.median, stats.length || sub ? 168 : 216, c),
     ...stats.map(([label, value], i) => {
       const y = top + i * rowHeight;
       return (i ? rule(y, c, column) : "") + text(column, y + 37, label, { size: 24, fill: c.muted }) + text(RIGHT, y + 37, value, { size: 26, weight: 500, fill: c.fg, anchor: "end" });
@@ -141,14 +150,16 @@ function manyModels(data: CardData, c: Colors) {
   const long = models.every((m) => m.readingLong);
 
   const center = 325;
-  const pitch = roomy ? 122 : models.length === 4 ? 90 : 76;
+  const pitch = models.length === 2 ? 140 : roomy ? 122 : models.length === 4 ? 94 : 76;
   const rowHeight = roomy ? 88 : 50;
   const start = center - ((models.length - 1) * pitch + rowHeight) / 2;
   const rows = models.map((m, i) => {
     const y = start + i * pitch;
     const reading = long ? m.readingLong : m.reading;
-    const aside = roomy ? "" : joinWithin([m.parameters, m.quantization, mixedEngines && engineText(m.engine)], 24);
-    const name = fitMono(m.model, 26, width - 116 - (aside ? aside.length * 12.5 + 14 : 0));
+    // The name comes first: what else is said beside it depends on the room it leaves.
+    const name = fitName(m.model, 26, width - 116);
+    const room = Math.floor((width - 116 - monoWidth(name, 26) - 14) / 12.5);
+    const aside = roomy ? "" : joinWithin([mixedEngines && engineText(m.engine), m.quantization, m.parameters], Math.min(room, 32));
     const details = joinWithin(
       [
         m.parameters,
@@ -171,7 +182,7 @@ function manyModels(data: CardData, c: Colors) {
   return [
     text(LEFT, center - 92, "Generation speed", { size: 24, fill: c.muted }),
     headline(LEFT - 4, center + 34, first.generation.median, wide ? 108 : 132, c),
-    text(LEFT, center + 92, fitMono(first.model, 26, x - LEFT - 48), { size: 26, weight: 500, mono: true, fill: c.top }),
+    text(LEFT, center + 92, fitName(first.model, 26, x - LEFT - 48), { size: 26, weight: 500, mono: true, fill: c.top }),
     ...rows,
   ];
 }
