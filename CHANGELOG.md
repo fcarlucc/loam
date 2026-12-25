@@ -1,0 +1,52 @@
+# Changelog
+
+What changed in Loam, for the people who use it. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version (0.2, 0.3) may change how
+things work.
+
+## [Unreleased]
+
+### Added
+
+- **Other engines next to Ollama**: LM Studio, llama.cpp and MLX, or any server that speaks the OpenAI chat API. Every
+  engine's models appear in one picker, and comparisons and benchmarks work across engines. See
+  [`docs/ENGINES.md`](docs/ENGINES.md).
+- **Linux**: the app, its launcher and its tests run on Linux as on macOS.
+- **Ollama however it is installed**: Homebrew's service, the desktop app, the Linux service or the bare `ollama`
+  command. Loam starts it if it has to and stops only what it started.
+- **Temporary chats** that are never saved.
+- **Regenerate a reply with another model**, kept as a version next to the first.
+- **Compact a chat**: the older messages are replaced by a summary to free the model's context.
+- **Command palette** (⌘K, or Ctrl+K) and keyboard shortcuts for the common actions.
+- **Math and diagrams** in replies (KaTeX and Mermaid), drawn in the app with nothing fetched from the internet.
+
+### Changed
+
+- **Models are judged against the graphics card's memory** where there is one, and against the processor on an Intel
+  Mac or a computer without a supported card. The label is an estimate from the model's size, and says so.
+- **A database written by a newer Loam is refused** with a message that says so, and left untouched.
+- **The roadmap** is now organised around three principles: local-first, simple, hardware-aware.
+
+### Fixed
+
+- The launcher no longer picks a port it can't listen on (seen on Linux, where a port can be held by an outgoing
+  connection that nothing answers on).
+
+## [0.1.0] - 2026-11-02
+
+First public release, for macOS with Ollama.
+
+### Added
+
+- **Chat**: streaming replies with Markdown and code, stop, regenerate and retry, versions of a reply, editing a sent
+  message, branching a conversation into a new chat, reasoning on, off or by level with a fold-out thinking block,
+  text and image attachments, settings per chat, titles written by the model, optional desktop notifications.
+- **History**: the chat list grouped by date, full-text search, and deleting a chat wipes it from the database files.
+- **Models**: a picker with one-click downloads labelled by how well they fit the Mac's memory, a models and memory
+  panel, starting and stopping Ollama from the sidebar, side-by-side answers from two models, a speed benchmark and
+  a usage dashboard.
+- **Privacy**: a server that listens on this computer only, Host and Origin checks on every API route, no remote
+  assets, no telemetry, all covered by tests that run on every push. See [SECURITY.md](SECURITY.md).
+
+[Unreleased]: https://github.com/fcarlucc/loam/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/fcarlucc/loam/releases/tag/v0.1.0
