@@ -54,7 +54,7 @@ function Empty({ title, children, action }: { title: string; children: React.Rea
 // Benchmark runs as a table: the latest of each model on the Benchmark tab, every run on History.
 function ResultsTable({ caption, rows, label }: { caption: string; rows: BenchmarkResult[]; label: (r: BenchmarkResult) => string }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div tabIndex={0} role="region" aria-label={`${caption}, table`} className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="border-b border-border">
@@ -263,7 +263,7 @@ export function DashboardView({
                   </p>
                   <BarChart title="Replies per day, last 30 days" bars={days} format={(n) => String(n)} axisLabels={[days[0].label, "Today"]} />
                   {usage.models.length > 0 && (
-                    <div className="overflow-x-auto rounded-xl border border-border">
+                    <div tabIndex={0} role="region" aria-label="Usage by model, table" className="overflow-x-auto rounded-xl border border-border">
                       <table className="w-full text-sm">
                         <caption className="sr-only">Usage by model</caption>
                         <thead className="border-b border-border">

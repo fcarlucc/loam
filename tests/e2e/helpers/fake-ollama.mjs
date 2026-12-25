@@ -17,7 +17,7 @@ export const MODELS = {
   "garbled:latest": { size: 600_000_000, garbles: true }, // streams a few words, then a line that isn't JSON
   "terse:latest": { size: 700_000_000, terse: true }, // chats as usual, but answers nothing when not streaming (a summary)
   // Takes its time at every step, so each can be seen: 0.8 s before the first byte, then it reasons slowly, then answers.
-  "ponder:latest": { size: 4_500_000_000, thinks: true, loadMs: 800, thinkMs: 250, wordMs: 60 },
+  "ponder:latest": { size: 4_500_000_000, thinks: true, loadMs: 800, thinkMs: 250, wordMs: 250 },
 };
 export const NO_VISION_ERROR = "Multimodal data provided, but model does not support multimodal requests.";
 export const FLAKY_ERROR = "the fake model fell over";

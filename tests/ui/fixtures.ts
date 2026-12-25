@@ -36,7 +36,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       const stop = () => app.child.kill("SIGINT");
       process.once("exit", stop);
       try {
-        await app.ready(120_000);
+        await app.ready(120_000, await (await helpers.app()).apiRoutes());
         await provide(app);
       } finally {
         // Also when the app never got ready: stop it and remove its throwaway database.

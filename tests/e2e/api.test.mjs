@@ -3,7 +3,7 @@
 // (helpers/fake-openai.mjs), so they need no model and no memory. One app and the two fakes serve every
 // suite: starting Next takes a few seconds.
 import { after, before } from "node:test";
-import { startApp } from "./helpers/app.mjs";
+import { apiRoutes, startApp } from "./helpers/app.mjs";
 import { openDb } from "./helpers/db.mjs";
 import { startFakeOllama } from "./helpers/fake-ollama.mjs";
 import { startFakeOpenAI } from "./helpers/fake-openai.mjs";
@@ -25,7 +25,7 @@ before(async () => {
   env.ollama = await startFakeOllama();
   env.openai = await startFakeOpenAI();
   env.app = await startApp({ ollamaUrl: env.ollama.url });
-  await env.app.ready(120_000);
+  await env.app.ready(120_000, await apiRoutes());
   env.api = apiClient(env.app.url);
   await env.api.get("/api/chats"); // the first query creates the database
   env.db = openDb(env.app.dbPath);

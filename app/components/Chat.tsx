@@ -295,6 +295,7 @@ export function Chat({
   const engine = engines.find((e) => e.id === choice.engine);
   const online = engine?.online ?? false;
   const model = choice.model;
+  const Title = messages.length > 0 || loading ? "h1" : "p";
   const ready = online && !!model && !streaming && !loading && !compacting;
   const last = messages.at(-1);
   const canRetry = !streaming && (chatId !== null || temporary) && last?.role === "user";
@@ -690,9 +691,10 @@ export function Chat({
           >
             <MenuIcon />
           </button>
-          <p data-testid="chat-title" className="min-w-0 flex-1 truncate text-sm font-medium text-muted">
+          {/* The page's heading, once there is a conversation: an empty chat has its own ("How can I help?"). */}
+          <Title data-testid="chat-title" className="min-w-0 flex-1 truncate text-sm font-medium text-muted">
             {title}
-          </p>
+          </Title>
           {/* Only an empty new chat can be made temporary; once it has messages it says so, and stays so. */}
           {temporary && messages.length > 0 ? (
             <span data-testid="temporary-badge" className="flex h-8 items-center gap-1.5 px-2 text-xs text-accent">

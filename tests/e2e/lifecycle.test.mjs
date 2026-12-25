@@ -174,6 +174,7 @@ for (const flavour of flavours) {
       if (skipReason) return t.skip(skipReason);
       const app = await startManaged();
       await ollamaReady(app);
+      await app.ready(60_000, ["/api/ollama/power"]);
       const api = apiClient(app.url);
       let res = await api.json("/api/ollama/power", { method: "POST", body: { action: "stop" } });
       assert.equal(res.status, 200, JSON.stringify(res.data));
@@ -195,6 +196,7 @@ for (const flavour of flavours) {
       if (skipReason) return t.skip(skipReason);
       const app = await startManaged();
       await ollamaReady(app);
+      await app.ready(60_000, ["/api/ollama/power"]);
       const res = await apiClient(app.url).json("/api/ollama/power", { method: "POST", body: { action: "stop" } });
       assert.equal(res.status, 200, JSON.stringify(res.data));
       ctrlC(app);
