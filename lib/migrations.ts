@@ -36,10 +36,27 @@ export function schemaVersion(conn: DatabaseSync) {
   return (conn.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
 }
 
+// Runs `step` again while it fails only because another copy of the app is doing the same at the same moment.
+// SQLite waits by itself for a lock (the connection's timeout), but not everywhere: where waiting could never end,
+// it fails at once. `step` must be safe to run more than once.
+function untilAlone(step: () => void, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return step();
+    } catch (e) {
+      const collision = /database is locked|duplicate column name/.test(e instanceof Error ? e.message : "");
+      if (!collision || Date.now() > deadline) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20 + Math.random() * 30); // a pause: nothing here is async
+    }
+  }
+}
+
 // Settings of the connection, not of the file: they are set every time the database is opened.
 export function configure(conn: DatabaseSync) {
+  // The switch to WAL, on a new database, is one of the places where SQLite doesn't wait.
+  untilAlone(() => conn.exec("PRAGMA journal_mode = WAL"));
   conn.exec(`
-    PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA secure_delete = ON; -- deleted rows are overwritten in the file, not just marked as free space
   `);
@@ -59,7 +76,8 @@ export function migrate(conn: DatabaseSync, migrations: Migration[] = MIGRATIONS
   for (const migration of migrations) {
     if (migration.version <= schemaVersion(conn)) continue;
     if (migration.ownTransactions) {
-      migration.up(conn);
+      // It looks at what is missing and then adds it: another copy of the app may add it in between.
+      untilAlone(() => migration.up(conn));
       // Never back: another copy of the app may have run the next migrations meanwhile, and they would run twice.
       conn.exec("BEGIN IMMEDIATE");
       if (migration.version > schemaVersion(conn)) conn.exec(`PRAGMA user_version = ${migration.version}`);

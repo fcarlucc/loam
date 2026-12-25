@@ -37,6 +37,7 @@ things work.
 
 ### Fixed
 
+- **Two copies of the app started together** no longer fail with "database is locked" on a new or an older database.
 - The launcher no longer picks a port it can't listen on (seen on Linux, where a port can be held by an outgoing
   connection that nothing answers on).
 - **Accessibility**: readable colours in the light theme, code blocks, tables and the usage chart reachable from the
