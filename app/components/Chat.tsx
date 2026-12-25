@@ -114,6 +114,8 @@ export function Chat({
   choice,
   onChoose,
   onModelInstalled,
+  guide,
+  welcome,
   onChatCreated,
   onChatsChanged,
   onOpenSidebar,
@@ -139,6 +141,8 @@ export function Chat({
   choice: ModelChoice;
   onChoose: (choice: ModelChoice) => void;
   onModelInstalled: (engine: string, model: string) => void;
+  guide?: React.ReactNode; // what an empty new chat shows instead, to someone who can't chat yet
+  welcome?: string; // the empty chat's line, when there is more to say than that the model is ready
   onChatCreated: (id: number) => void;
   onChatsChanged: () => void;
   onOpenSidebar: () => void;
@@ -736,6 +740,8 @@ export function Chat({
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
           {loading ? (
             <p className="pt-24 text-center text-sm text-muted">Loading chat…</p>
+          ) : messages.length === 0 && !error && guide && !temporary ? (
+            guide
           ) : messages.length === 0 && !error ? (
             <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 px-4 text-center">
               <div>
@@ -744,10 +750,10 @@ export function Chat({
                   {temporary
                     ? "Not saved, not in search, not in your chat list. It's gone once you leave it."
                     : online
-                      ? "Your local model is ready."
+                      ? (welcome ?? "Your local model is ready.")
                       : engine?.builtin
                         ? "Ollama is stopped: start it from the sidebar to begin."
-                        : `${offlineLabel(engine)}: start it, or pick a model from another engine.`}
+                        : `${offlineLabel(engine, engines)}: start it, or pick a model from another engine.`}
                 </p>
               </div>
               <div className="grid w-full gap-2 sm:grid-cols-2">
@@ -988,7 +994,7 @@ export function Chat({
                 void addFiles(files);
               }}
               rows={1}
-              placeholder={online ? (dragging ? "Drop the files here" : "Write a message…") : `${offlineLabel(engine)}`}
+              placeholder={online ? (dragging ? "Drop the files here" : "Write a message…") : `${offlineLabel(engine, engines)}`}
               disabled={!online}
               aria-label="Message"
               className="max-h-[200px] w-full resize-none bg-transparent px-2 py-2 text-[15px] outline-none placeholder:text-muted disabled:cursor-not-allowed"

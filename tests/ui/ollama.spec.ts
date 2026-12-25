@@ -1,8 +1,9 @@
 // Ollama going away and coming back, as the page shows it.
 import { expect, test } from "./fixtures";
-import { composer, lastReply, modelPicker, ollamaStatus, openApp, say, send, sendButton, unique } from "./helpers";
+import { composer, lastReply, modelPicker, ollamaStatus, openApp, say, seedChat, send, sendButton, unique } from "./helpers";
 
-test("when Ollama is offline the app says so, and recovers when it is back", async ({ page, ollama }) => {
+test("when Ollama is offline the app says so, and recovers when it is back", async ({ page, ollama, api }) => {
+  await seedChat(api, [unique("known")]); // someone with chats: a newcomer gets the guide instead (first-run.spec.ts)
   await openApp(page);
   await expect(page.getByText("Your local model is ready.")).toBeVisible();
   try {

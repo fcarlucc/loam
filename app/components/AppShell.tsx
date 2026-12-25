@@ -2,18 +2,23 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { BUILTIN_OLLAMA_ID } from "@/lib/engines/presets";
+import { firstRun } from "@/lib/first-run";
 import { isMac, keysOf, matches, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 import { getPref, setPref, type ThemePref } from "@/lib/theme";
+import type { CatalogModel } from "@/lib/catalog";
 import type { ChatSettings, ChatSummary, EngineModels, ModelChoice, ModelInfo } from "@/lib/types";
 import { Chat, type ChatHandle } from "./Chat";
 import { type Command, CommandPalette, type PaletteMode, ShortcutsDialog } from "./CommandPalette";
 import { CompareView } from "./CompareView";
 import { type DashboardTab, DashboardView } from "./DashboardView";
 import { EnginesDialog } from "./EnginesDialog";
+import { FirstRunGuide } from "./FirstRunGuide";
+import { InstallDialog } from "./InstallDialog";
 import { ModelsDialog } from "./ModelsDialog";
 import { useOllamaStatus } from "./OllamaStatus";
 import { Sidebar } from "./Sidebar";
 import { useEngines } from "./useEngines";
+import { useSystemInfo } from "./useSystemInfo";
 
 const ENGINE_KEY = "engine";
 const MODEL_KEY = "model";
@@ -103,7 +108,8 @@ function escapeStops(target: EventTarget | null) {
 }
 
 export function AppShell() {
-  const { engines, loaded: enginesLoaded, refresh: refreshEngines } = useEngines();
+  const { engines, loaded: enginesLoaded, suggested, refresh: refreshEngines } = useEngines();
+  const system = useSystemInfo();
   // After Ollama is started or stopped, the model picker and the engines card should follow at once.
   const ollama = useOllamaStatus(refreshEngines);
 
@@ -124,6 +130,7 @@ export function AppShell() {
     }
   });
   const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [chatsLoaded, setChatsLoaded] = useState(false);
   // `key` changes when another chat is opened, so Chat remounts with fresh state.
   // `id` alone changes when Chat saves the new conversation it is already showing.
   // `focus` is a message to scroll to and highlight once the chat is open (from search).
@@ -144,7 +151,9 @@ export function AppShell() {
   const refreshChats = useCallback(async () => {
     try {
       const res = await fetch("/api/chats", { cache: "no-store" });
-      if (res.ok) setChats((await res.json()).chats);
+      if (!res.ok) return;
+      setChats((await res.json()).chats);
+      setChatsLoaded(true);
     } catch {}
   }, []);
 
@@ -158,17 +167,16 @@ export function AppShell() {
   }, [refreshChats]);
 
   // Keep the choice valid as engines come and go: the current one while its engine offers it (or is just
-  // offline for now), else the one saved last time, else the first model of the first engine that has any.
+  // offline for now), else the one saved last time, else the one suggested for this computer.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- derived from what the engines report
     setChoice((current) => {
       if (current.model && (offers(engines, current) || engines.some((e) => e.id === current.engine && !e.online))) return current;
       const saved = savedChoice();
       if (saved && offers(engines, saved)) return saved;
-      const first = engines.find((e) => e.models.length > 0);
-      return first ? { engine: first.id, model: first.models[0] } : current;
+      return suggested ?? current;
     });
-  }, [engines]);
+  }, [engines, suggested]);
 
   const engine = engines.find((e) => e.id === choice.engine);
   const online = engine?.online ?? false;
@@ -229,6 +237,18 @@ export function AppShell() {
     await refreshEngines();
     choose({ engine: engineId, model: name });
   };
+
+  // Someone with no chats and no model to chat with is helped to the first conversation, where the empty chat is.
+  // The download chosen in the guide. It is kept here and not in the guide, which follows the engines and may go
+  // or change while it runs: an engine too busy to answer for a moment must not end it.
+  const [firstDownload, setFirstDownload] = useState<{ engine: string; model: CatalogModel } | null>(null);
+  const guide = firstRun({
+    engines: enginesLoaded && system ? engines : null,
+    chats: chatsLoaded ? chats.length : null,
+    ollamaMissing: !!system?.ollamaMissing,
+  });
+  const withModels = engines.filter((e) => e.models.length > 0);
+  const modelCount = withModels.reduce((n, e) => n + e.models.length, 0);
 
   // Continue a saved chat with the engine and model it was using, if that model is still there.
   const followChat = (id: number | null) => {
@@ -450,6 +470,18 @@ export function AppShell() {
               onOpenChat={open}
               draft={draft}
               onDraftChange={setDraft}
+              guide={
+                guide && (
+                  <FirstRunGuide
+                    step={guide}
+                    power={ollama}
+                    onDownload={(engine, model) => setFirstDownload({ engine, model })}
+                    onOpenEngines={() => setEnginesOpen(true)}
+                  />
+                )
+              }
+              // Several engines: a newcomer is told where the choice is.
+              welcome={chatsLoaded && chats.length === 0 && withModels.length > 1 ? `${modelCount} models on ${withModels.length} engines are ready: switch between them under the message box.` : undefined}
               engines={engines}
               choice={choice}
               onChoose={choose}
@@ -466,6 +498,15 @@ export function AppShell() {
 
       {modelsOpen && managed && (
         <ModelsDialog engine={managed} onClose={() => setModelsOpen(false)} onModelsChanged={() => void refreshEngines()} />
+      )}
+      {firstDownload && (
+        <InstallDialog
+          engine={firstDownload.engine}
+          initialName={firstDownload.model.name}
+          sizeGb={firstDownload.model.sizeGb}
+          onClose={() => setFirstDownload(null)}
+          onInstalled={(name) => void installed(firstDownload.engine, name).then(() => setTimeout(() => chatRef.current?.focusComposer(), 0))}
+        />
       )}
       {enginesOpen && <EnginesDialog engines={engines} onClose={() => setEnginesOpen(false)} onChanged={() => void refreshEngines()} />}
       {palette && (

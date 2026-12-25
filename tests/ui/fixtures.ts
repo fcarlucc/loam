@@ -17,7 +17,9 @@ const helpers = {
 };
 
 type WorkerFixtures = { ollama: FakeOllama; app: App };
-type TestFixtures = { api: ApiClient; noInternet: void };
+// `lastModel` is the model the page remembers having used. Without one the app suggests a model for the
+// computer it runs on, which isn't the same everywhere the tests run: null is for the tests of that choice.
+type TestFixtures = { api: ApiClient; noInternet: void; lastModel: string | null; remembered: void };
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   ollama: [
@@ -55,6 +57,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   api: async ({ app }, provide) => {
     await provide((await helpers.http()).apiClient(app.url));
   },
+
+  lastModel: ["fake:latest", { option: true }],
+  remembered: [
+    async ({ context, lastModel }, provide) => {
+      await context.addInitScript((model) => {
+        if (model && !localStorage.getItem("model")) localStorage.setItem("model", model);
+      }, lastModel);
+      await provide();
+    },
+    { auto: true },
+  ],
 
   // Privacy: the page may only talk to the app. Anything else is blocked and fails the test.
   noInternet: [

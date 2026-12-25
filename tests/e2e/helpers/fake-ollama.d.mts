@@ -36,6 +36,8 @@ export type FakeOllama = {
   since(n: number): OllamaRequest[];
   pause(): Promise<void>;
   resume(): Promise<void>;
+  forgetModels(): void;
+  restoreModels(): void;
   close(): Promise<void>;
 };
 export function startFakeOllama(options?: { port?: number }): Promise<FakeOllama>;
