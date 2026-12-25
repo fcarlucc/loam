@@ -16,6 +16,8 @@ export const MODELS = {
   "seer:latest": { size: 5_000_000_000, sees: true }, // accepts images; the others refuse them like Ollama does
   "garbled:latest": { size: 600_000_000, garbles: true }, // streams a few words, then a line that isn't JSON
   "terse:latest": { size: 700_000_000, terse: true }, // chats as usual, but answers nothing when not streaming (a summary)
+  // Takes its time at every step, so each can be seen: 0.8 s before the first byte, then it reasons slowly, then answers.
+  "ponder:latest": { size: 4_500_000_000, thinks: true, loadMs: 800, thinkMs: 250, wordMs: 60 },
 };
 export const NO_VISION_ERROR = "Multimodal data provided, but model does not support multimodal requests.";
 export const FLAKY_ERROR = "the fake model fell over";
@@ -178,6 +180,7 @@ export async function startFakeOllama({ port: wanted = 0 } = {}) {
           return;
         }
         for (const part of thoughtParts) {
+          if (spec.thinkMs) await sleep(spec.thinkMs);
           if (!write({ model, created_at: now(), message: { role: "assistant", content: "", thinking: part }, done: false })) return;
         }
         for (const [i, part] of parts.entries()) {

@@ -1,21 +1,67 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { formatDuration } from "@/lib/format";
 import { readNdjson } from "@/lib/ndjson";
 import { notify, snippet, userIsAway } from "@/lib/notify";
 import type { ChatEvent, EngineModels, ModelChoice, ReplyStats } from "@/lib/types";
 import { TypingDots } from "./Chat";
 import { MenuIcon, SendIcon, StopIcon, XIcon } from "./icons";
 import { Markdown } from "./Markdown";
+import { Reasoning } from "./Reasoning";
 import { StatsLine } from "./StatsLine";
 
 type Answer = {
   choice: ModelChoice;
   model: string; // as shown: the model, and its engine when there are several
   text: string;
+  thinking: string; // what a reasoning model thought before answering, when the engine sends it
   stats?: ReplyStats;
   status: "waiting" | "streaming" | "done" | "stopped" | "error";
   error?: string;
+  askedAt?: number; // when the question went to this model
+  thinkingAt?: number; // when its reasoning began
+  writingAt?: number; // when the first words of the answer came
+};
+
+// What a model is doing, as far as the app can tell: an answer that streams has first nothing to show (the
+// engine loads the model and reads the prompt), then perhaps reasoning, then the answer itself.
+export type Phase = "waiting" | "starting" | "thinking" | "writing" | "done" | "stopped" | "error";
+export function phaseOf(a: Pick<Answer, "status" | "text" | "thinking">): Phase {
+  if (a.status !== "streaming") return a.status;
+  return a.text ? "writing" : a.thinking ? "thinking" : "starting";
+}
+
+const PHASE_LABEL: Record<Phase, string> = {
+  waiting: "Waiting for the other model…",
+  starting: "Starting…",
+  thinking: "Thinking…",
+  writing: "Writing…",
+  done: "",
+  stopped: "Stopped",
+  error: "Failed",
+};
+
+// The time since a moment, moving: it is seen to pass, so a long wait doesn't look like a stopped app. It keeps
+// its own clock (the answers aren't drawn again at every tick), and is hidden from screen readers, which would
+// otherwise read out every change.
+function Elapsed({ from }: { from: number }) {
+  const [now, setNow] = useState(from);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span aria-hidden data-testid="elapsed">
+      {" "}
+      {formatDuration(Math.max(0, now - from))}
+    </span>
+  );
+}
+
+const PHASE_HINT: Partial<Record<Phase, string>> = {
+  starting: "The engine is loading the model or reading the question",
+  thinking: "The model is reasoning before it answers",
 };
 
 const selectClass =
@@ -58,7 +104,7 @@ export function CompareView({
     setAnswers((list) => list && list.map((a, j) => (j === i ? change(a) : a)));
 
   async function ask(i: number, choice: ModelChoice, content: string, signal: AbortSignal) {
-    update(i, (a) => ({ ...a, status: "streaming" }));
+    update(i, (a) => ({ ...a, status: "streaming", askedAt: Date.now() }));
     const res = await fetch("/api/compare", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -68,7 +114,8 @@ export function CompareView({
     if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error ?? "Something went wrong");
     for await (const event of readNdjson<ChatEvent>(res.body)) {
       if (event.type === "error") throw new Error(event.message);
-      if (event.type === "delta") update(i, (a) => ({ ...a, text: a.text + event.text }));
+      if (event.type === "thinking") update(i, (a) => ({ ...a, thinking: a.thinking + event.text, thinkingAt: a.thinkingAt ?? Date.now() }));
+      if (event.type === "delta") update(i, (a) => ({ ...a, text: a.text + event.text, writingAt: a.writingAt ?? Date.now() }));
       if (event.type === "done") update(i, (a) => ({ ...a, stats: event.stats, status: "done" }));
     }
   }
@@ -82,7 +129,7 @@ export function CompareView({
     setPrompt("");
     const pair = [modelA, modelB].map((key) => options.find((o) => o.key === key)).filter((o) => o !== undefined);
     if (pair.length < 2) return;
-    setAnswers(pair.map((o) => ({ choice: o.choice, model: o.label, text: "", status: "waiting" })));
+    setAnswers(pair.map((o) => ({ choice: o.choice, model: o.label, text: "", thinking: "", status: "waiting" })));
     for (const [i, o] of pair.entries()) {
       if (controller.signal.aborted) {
         update(i, (a) => ({ ...a, status: "stopped" }));
@@ -165,11 +212,20 @@ export function CompareView({
                 <section key={i} aria-label={`Answer from ${a.model}`} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border p-4">
                   <h3 className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-mono">{a.model}</span>
-                    <span className="shrink-0 text-muted">
-                      {a.status === "waiting" ? "Waiting for the other model…" : a.status === "stopped" ? "Stopped" : ""}
+                    <span title={PHASE_HINT[phaseOf(a)]} className="shrink-0 text-muted tabular-nums">
+                      <span role="status">{PHASE_LABEL[phaseOf(a)]}</span>
+                      {phaseOf(a) === "starting" && a.askedAt && <Elapsed key="starting" from={a.askedAt} />}
+                      {phaseOf(a) === "thinking" && a.thinkingAt && <Elapsed key="thinking" from={a.thinkingAt} />}
                     </span>
                   </h3>
-                  {a.text ? <Markdown live={a.status === "streaming"}>{a.text}</Markdown> : a.status === "streaming" && <TypingDots />}
+                  {a.thinking && (
+                    <Reasoning
+                      text={a.thinking}
+                      live={phaseOf(a) === "thinking"}
+                      ms={a.stats?.thinkingMs ?? (a.thinkingAt && a.writingAt ? a.writingAt - a.thinkingAt : undefined)}
+                    />
+                  )}
+                  {a.text ? <Markdown live={a.status === "streaming"}>{a.text}</Markdown> : phaseOf(a) === "starting" && <TypingDots silent />}
                   {a.status === "error" && (
                     <p role="alert" className="text-sm text-danger">
                       {a.error}
@@ -177,7 +233,7 @@ export function CompareView({
                   )}
                   {a.stats && (
                     <div className="mt-auto">
-                      <StatsLine stats={a.stats} />
+                      <StatsLine stats={a.stats} reasoned={!!a.thinking} />
                     </div>
                   )}
                 </section>

@@ -19,6 +19,8 @@ things work.
 - **Compact a chat**: the older messages are replaced by a summary to free the model's context.
 - **Command palette** (⌘K, or Ctrl+K) and keyboard shortcuts for the common actions.
 - **Math and diagrams** in replies (KaTeX and Mermaid), drawn in the app with nothing fetched from the internet.
+- **Compare says what each model is doing** (starting, thinking, writing), with the time passing, and shows its
+  reasoning.
 
 ### Changed
 
