@@ -44,6 +44,7 @@ const withTag = (name) => (name.slice(name.lastIndexOf("/") + 1).includes(":") ?
 export async function startFakeOllama({ port: wanted = 0 } = {}) {
   const installed = new Map(Object.entries(MODELS).map(([name, m]) => [name, { ...m }]));
   const loaded = new Map(); // model -> expires_at
+  let failing = []; // whether each of the next streamed chats fails (see failNext)
   const requests = []; // { method, path, body, at, aborted, chunks, finished }
 
   const server = http.createServer(async (req, res) => {
@@ -173,7 +174,7 @@ export async function startFakeOllama({ port: wanted = 0 } = {}) {
           entry.chunks++;
           return true;
         };
-        if (spec.fails) {
+        if (spec.fails || failing.shift()) {
           write({ error: FLAKY_ERROR });
           res.end();
           entry.finished = true;
@@ -225,6 +226,7 @@ export async function startFakeOllama({ port: wanted = 0 } = {}) {
     chats: () => requests.filter((r) => r.path === "/api/chat"),
     lastChat: () => requests.filter((r) => r.path === "/api/chat").at(-1),
     since: (n) => requests.slice(n), // requests made after `requests.length` was n
+    failNext: (list) => (failing = [...list]), // [false, true]: the second streamed chat from now fails
     pause: stopListening, // Ollama "stopped": connections are refused
     resume: listen,
     // As if no model had been downloaded yet, and back to the usual ones.

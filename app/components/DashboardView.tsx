@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type BenchmarkEvent, isUnsteady, MODES } from "@/lib/benchmark";
+import type { BenchmarkMode, Spread } from "@/lib/benchmark-types";
 import { formatTokens } from "@/lib/format";
+import { readNdjson } from "@/lib/ndjson";
 import type { BenchmarkResult, EngineModels, ModelChoice, Usage } from "@/lib/types";
 import { type Bar, BarChart } from "./BarChart";
 import { MenuIcon, XIcon } from "./icons";
@@ -13,6 +16,9 @@ const localDay = (t: number) => {
 };
 const shortDate = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en", { month: "short", day: "numeric" });
 const seconds = (ms: number) => (ms >= 60000 ? `${(ms / 60000).toFixed(1)} min` : `${(ms / 1000).toFixed(1)} s`);
+// The wait for the first text can be a few hundredths of a second.
+const wait = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : seconds(ms));
+const speed = (n: number) => `${n} tok/s`;
 const thClass = "px-3 py-2 text-left text-xs font-medium text-muted";
 const tdClass = "px-3 py-2 tabular-nums";
 
@@ -51,8 +57,35 @@ function Empty({ title, children, action }: { title: string; children: React.Rea
   );
 }
 
+// "Standard", or "Standard, 4 of 5 runs" when some failed. Results saved before there were modes were one run.
+function modeOf({ details }: BenchmarkResult) {
+  if (!details) return MODES.quick.label;
+  const planned = details.planned.short + details.planned.long;
+  const label = MODES[details.mode]?.label ?? details.mode;
+  return details.runs.length < planned ? `${label}, ${details.runs.length} of ${planned} runs` : label;
+}
+
+// A median with its range under it, or a dash for what the engine doesn't say.
+function Figure({ spread, format }: { spread: Spread | null | undefined; format: (n: number) => string }) {
+  if (!spread) return <>—</>;
+  return (
+    <>
+      <span className="whitespace-nowrap">{format(spread.median)}</span>
+      {spread.count > 1 && (
+        <span className="block whitespace-nowrap text-xs text-muted">
+          {format(spread.min)} to {format(spread.max)}
+        </span>
+      )}
+    </>
+  );
+}
+
+// One run, as a spread: how the results without details are shown. An engine that didn't say had a zero saved.
+const single = (n: number): Spread | null => (n > 0 ? { median: n, min: n, max: n, count: 1 } : null);
+
 // Benchmark runs as a table: the latest of each model on the Benchmark tab, every run on History.
 function ResultsTable({ caption, rows, label }: { caption: string; rows: BenchmarkResult[]; label: (r: BenchmarkResult) => string }) {
+  const long = rows.some((r) => r.details?.longReading);
   return (
     <div tabIndex={0} role="region" aria-label={`${caption}, table`} className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-sm">
@@ -61,8 +94,11 @@ function ResultsTable({ caption, rows, label }: { caption: string; rows: Benchma
           <tr>
             <th className={thClass}>When</th>
             <th className={thClass}>Model</th>
+            <th className={thClass}>Mode</th>
             <th className={thClass}>Generation</th>
             <th className={thClass}>Reading</th>
+            {long && <th className={thClass}>Long reading</th>}
+            <th className={thClass}>First token</th>
             <th className={thClass}>Load</th>
             <th className={thClass}>Total</th>
           </tr>
@@ -72,12 +108,24 @@ function ResultsTable({ caption, rows, label }: { caption: string; rows: Benchma
             <tr key={r.id} className="border-b border-border last:border-0">
               <td className={`${tdClass} text-muted`}>{new Date(r.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</td>
               <td className="px-3 py-2 font-mono text-[13px]">{label(r)}</td>
-              <td className={tdClass}>{r.tokensPerSecond} tok/s</td>
-              <td className={`${tdClass} ${r.protocol < 2 ? "text-muted" : ""}`}>
-                {r.promptPerSecond} tok/s{r.protocol < 2 && <span title="Measured by an earlier version of Loam: it may be too high"> *</span>}
-              </td>
+              <td className={tdClass}>{modeOf(r)}</td>
               <td className={tdClass}>
-                {seconds(r.loadMs)}
+                <Figure spread={r.details ? r.details.generation : single(r.tokensPerSecond)} format={speed} />
+              </td>
+              <td className={`${tdClass} ${r.protocol < 2 ? "text-muted" : ""}`}>
+                <Figure spread={r.details ? r.details.reading : single(r.promptPerSecond)} format={speed} />
+                {r.protocol < 2 && r.promptPerSecond > 0 && <span title="Measured by an earlier version of Loam: it may be too high"> *</span>}
+              </td>
+              {long && (
+                <td className={tdClass}>
+                  <Figure spread={r.details?.longReading} format={speed} />
+                </td>
+              )}
+              <td className={tdClass}>
+                <Figure spread={r.details?.firstToken} format={wait} />
+              </td>
+              <td className={`${tdClass} whitespace-nowrap`}>
+                {r.loadMs > 0 ? seconds(r.loadMs) : "—"}
                 {r.loadMs > 1000 && <span className="text-muted"> · cold</span>}
               </td>
               <td className={tdClass}>{seconds(r.totalMs)}</td>
@@ -122,8 +170,10 @@ export function DashboardView({
   const [prompt, setPrompt] = useState("");
   const [selected, setSelected] = useState<string[]>(() => options.slice(0, 1).map((o) => o.key));
   const [cold, setCold] = useState(false);
-  const [progress, setProgress] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<BenchmarkMode>("quick");
+  // What is running, in words, and how much of the whole is done, 0 to 1.
+  const [progress, setProgress] = useState<{ text: string; done: number } | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -159,22 +209,38 @@ export function DashboardView({
   async function runBenchmark() {
     const controller = new AbortController();
     abortRef.current = controller;
-    setError(null);
+    setProblems([]);
     const chosen = selected.map((key) => options.find((o) => o.key === key)).filter((o) => o !== undefined);
     for (const [i, o] of chosen.entries()) {
       const { engine, model } = o.choice;
-      setProgress(`Running ${model} (${i + 1} of ${chosen.length})… a cold start of a large model takes a while.`);
+      const which = chosen.length > 1 ? ` (model ${i + 1} of ${chosen.length})` : "";
+      setProgress({ text: `${model}: starting${which}`, done: i / chosen.length });
+      // A model that can't be measured doesn't stop the next ones.
       try {
         const res = await fetch("/api/benchmark", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine, model, cold }),
+          body: JSON.stringify({ engine, model, cold, mode }),
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Benchmark failed");
+        if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error ?? "Benchmark failed");
+        let finished = false;
+        for await (const event of readNdjson<BenchmarkEvent>(res.body)) {
+          if (event.type === "progress") {
+            const what = event.phase === "unloading" ? "unloading it first" : `run ${event.done + 1} of ${event.total}, ${event.kind} prompt`;
+            setProgress({ text: `${model}: ${what}${which}`, done: (i + event.done / event.total) / chosen.length });
+          }
+          if (event.type === "error") throw new Error(event.message);
+          if (event.type === "done") {
+            finished = true;
+            if (event.warning) setProblems((p) => [...p, `${model}: ${event.warning}`]);
+          }
+        }
+        if (!finished) throw new Error("The benchmark was interrupted.");
+        await load();
       } catch (e) {
-        if (!controller.signal.aborted) setError(`${model}: ${e instanceof Error ? e.message : "Benchmark failed"}`);
-        break;
+        if (controller.signal.aborted) break;
+        setProblems((p) => [...p, `${model}: ${e instanceof Error ? e.message : "Benchmark failed"}`]);
       }
     }
     setProgress(null);
@@ -203,7 +269,10 @@ export function DashboardView({
 
   // Latest run of each model.
   const latest = [...new Map([...results].reverse().map((r) => [keyOf(r), r])).values()];
-  const fastest = Math.max(...latest.map((r) => r.tokensPerSecond), 0);
+  const fastest = Math.max(...latest.map((r) => r.details?.generation?.max ?? r.tokensPerSecond), 0);
+  const share = (n: number) => `${fastest > 0 ? (n / fastest) * 100 : 0}%`;
+  const ranged = latest.some((r) => (r.details?.generation?.count ?? 0) > 1);
+  const unsteady = latest.filter((r) => isUnsteady(r.details?.generation ?? null));
 
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
@@ -332,6 +401,18 @@ export function DashboardView({
                 </label>
               </fieldset>
 
+              <fieldset className="flex flex-col gap-1.5" disabled={progress !== null}>
+                <legend className="mb-1.5 text-sm font-medium">How many runs</legend>
+                {(Object.keys(MODES) as BenchmarkMode[]).map((m) => (
+                  <label key={m} className="flex items-baseline gap-2 text-sm">
+                    <input type="radio" name="benchmark-mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="translate-y-0.5 accent-accent" />
+                    <span>
+                      {MODES[m].label} <span className="text-muted">· {MODES[m].hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
               <div className="flex items-center gap-3">
                 {progress ? (
                   <button onClick={() => abortRef.current?.abort()} className="rounded-lg border border-border px-3 py-1.5 text-sm hover:border-accent">
@@ -346,50 +427,80 @@ export function DashboardView({
                     Run benchmark
                   </button>
                 )}
-                <span aria-live="polite" className="text-sm text-muted">
-                  {progress ?? (!anyOnline ? "Start an engine to run a benchmark." : options.length === 0 ? "No model to measure yet: download one first." : "")}
+                <span aria-live="polite" className="min-w-0 break-words text-sm text-muted">
+                  {progress?.text ?? (!anyOnline ? "Start an engine to run a benchmark." : options.length === 0 ? "No model to measure yet: download one first." : "")}
                 </span>
               </div>
-              {error && (
-                <p role="alert" className="text-sm text-danger">
-                  {error}
-                </p>
+              {progress && (
+                <div className="flex flex-col gap-1.5">
+                  <div
+                    role="progressbar"
+                    aria-label="Benchmark progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(progress.done * 100)}
+                    aria-valuetext={progress.text}
+                    className="h-1.5 overflow-hidden rounded-full bg-surface-2"
+                  >
+                    <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress.done * 100}%` }} />
+                  </div>
+                  <p className="text-xs text-muted">The first run of a large model takes a while: it has to be loaded.</p>
+                </div>
+              )}
+              {problems.length > 0 && (
+                <div role="alert" className="flex flex-col gap-1 text-sm break-words text-danger">
+                  {problems.map((p, i) => (
+                    <p key={i}>{p}</p>
+                  ))}
+                </div>
               )}
 
               {latest.length === 0 && progress === null && (
                 <Empty title="No benchmark run yet">
                   Tick the models to measure and press Run benchmark. Each one answers the same prompt, one after the other; the speed it
-                  wrote at, the speed it read at and the time it took to load are kept here.
+                  wrote at, the speed it read at, the wait for its first word and the time it took to load are kept here.
                 </Empty>
               )}
 
               {latest.length > 0 && (
                 // One labelled row per model: easy to compare, and still readable with a single model.
                 <figure className="flex flex-col gap-2">
-                  <figcaption className="text-sm font-medium">Generation speed, latest run per model</figcaption>
+                  <figcaption className="text-sm font-medium">Generation speed, latest benchmark of each model</figcaption>
                   <ul className="flex flex-col gap-2">
                     {latest.map((r) => (
                       <li key={keyOf(r)} className="grid grid-cols-[minmax(0,10rem)_1fr_5.5rem] items-center gap-3 text-sm">
                         <span className="truncate font-mono text-[13px]">{labelOf(r.engine, r.model, latest)}</span>
-                        <span className="h-3 overflow-hidden rounded-r-[4px] bg-surface-2" aria-hidden>
-                          <span
-                            className="block h-full rounded-r-[4px] bg-viz-1"
-                            style={{ width: `${fastest > 0 ? (r.tokensPerSecond / fastest) * 100 : 0}%` }}
-                          />
+                        <span className="relative h-3 rounded-r-[4px] bg-surface-2" aria-hidden>
+                          <span className="block h-full rounded-r-[4px] bg-viz-1" style={{ width: share(r.tokensPerSecond) }} />
+                          {r.details?.generation && r.details.generation.count > 1 && (
+                            <span
+                              className="absolute inset-y-0.5 flex items-center border-x border-fg"
+                              style={{ left: share(r.details.generation.min), width: share(r.details.generation.max - r.details.generation.min) }}
+                            >
+                              <span className="h-px w-full bg-fg" />
+                            </span>
+                          )}
                         </span>
                         <span className="text-right tabular-nums">{r.tokensPerSecond} tok/s</span>
                       </li>
                     ))}
                   </ul>
+                  {ranged && <p className="text-xs text-muted">Each bar is the middle value of the runs. The thin line goes from the slowest to the fastest.</p>}
+                  {unsteady.map((r) => (
+                    <p key={keyOf(r)} className="text-sm text-muted">
+                      <span className="font-mono text-[13px] text-fg">{labelOf(r.engine, r.model, latest)}</span>: the speed changed a lot from run to
+                      run. The computer was probably busy with something else: close what you don&apos;t need and run it again.
+                    </p>
+                  ))}
                 </figure>
               )}
 
               {latest.length > 0 && (
                 <>
-                  <ResultsTable caption="Latest benchmark run of each model" rows={latest} label={(r) => labelOf(r.engine, r.model, latest)} />
+                  <ResultsTable caption="Latest benchmark of each model" rows={latest} label={(r) => labelOf(r.engine, r.model, latest)} />
                   {results.length > latest.length && (
                     <button onClick={() => onTab("history")} className="self-start text-xs text-muted hover:text-fg">
-                      All {results.length} runs are in History
+                      All {results.length} results are in History
                     </button>
                   )}
                 </>
@@ -401,7 +512,7 @@ export function DashboardView({
             <section id="dash-panel-history" role="tabpanel" aria-labelledby="dash-tab-history" tabIndex={0} className="flex flex-col gap-4 outline-none">
               <div>
                 <h2 className="text-lg font-semibold tracking-tight">History</h2>
-                <p className="mt-1 text-sm text-muted">Every benchmark run on this computer, the newest first.</p>
+                <p className="mt-1 text-sm text-muted">Every benchmark made on this computer, the newest first.</p>
               </div>
               {results.length === 0 ? (
                 <Empty title="No runs yet" action={{ label: "Go to Benchmark", onClick: () => onTab("benchmark") }}>
