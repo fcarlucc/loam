@@ -7,7 +7,13 @@
       "Bash(sqlite3:*)",
       "Bash(cat data/*)",
       "Bash(cp data/*)",
-      "Bash(strings data/*)"
+      "Bash(strings data/*)",
+      "Read(~/Library/Application Support/Loam/**)",
+      "Edit(~/Library/Application Support/Loam/**)",
+      "Write(~/Library/Application Support/Loam/**)",
+      "Read(~/.local/share/loam/**)",
+      "Edit(~/.local/share/loam/**)",
+      "Write(~/.local/share/loam/**)"
     ]
   }
 }

@@ -74,7 +74,7 @@ export function exited(child, timeout) {
 // `detached: true` puts the app in its own process group, like a job started from a terminal.
 // `dataDir` is a throwaway directory holding a database to open, instead of a fresh empty one.
 export async function startApp({ ollamaUrl, manageOllama = false, port, args = [], env = {}, detached = false, dataDir } = {}) {
-  dataDir ??= await mkdtemp(join(tmpdir(), "ollama-wrap-e2e-"));
+  dataDir ??= await mkdtemp(join(tmpdir(), "loam-e2e-"));
   if (port === undefined) port = await freePort();
   const child = spawn(
     process.execPath,
@@ -86,7 +86,7 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
       env: {
         ...process.env,
         ...(ollamaUrl ? { OLLAMA_HOST_URL: ollamaUrl } : {}),
-        OLLAMA_WRAP_DATA_DIR: dataDir,
+        LOAM_DATA_DIR: dataDir,
         OLLAMA_WRAP_DIST_DIR: DIST_DIR,
         NEXT_TELEMETRY_DISABLED: "1",
         FORCE_COLOR: "0",
@@ -98,7 +98,7 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
   const app = {
     child,
     dataDir,
-    dbPath: join(dataDir, "ollama-wrap.db"),
+    dbPath: join(dataDir, "loam.db"),
     output: "",
     tree: [], // pids started under dev.mjs, filled in by whoever needs them
     get port() {
