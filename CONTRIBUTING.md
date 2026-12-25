@@ -20,7 +20,7 @@ npm run lint
 npm run typecheck
 npm run test:api        # API tests against a fake Ollama, no model needed
 npm run test:lifecycle  # starting and stopping Ollama with the app (scripts/dev.mjs)
-npm run test:unit       # small pure functions (lib/math.ts, the launcher's choices)
+npm run test:unit       # small pure functions (lib/math.ts, the launcher's choices, how well a model fits)
 npm run test:ui         # browser tests of the UI, same fake Ollama (Chromium: npx playwright install chromium, once)
 ```
 

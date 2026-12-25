@@ -1,10 +1,7 @@
-import os from "node:os";
-import type { SystemInfo } from "@/lib/types";
+import { systemInfo } from "@/lib/system";
 
-// This computer's chip and memory, for model recommendations, and its system, for what the page calls it.
+// This computer's chip, memory and graphics card, for model recommendations, and its system, for what the
+// page calls it.
 export async function GET() {
-  // Where the system doesn't name the chip (Linux on ARM), Node says "unknown".
-  const chip = os.cpus()[0]?.model?.trim();
-  const info: SystemInfo = { chip: chip && chip !== "unknown" ? chip : null, memoryBytes: os.totalmem(), platform: process.platform };
-  return Response.json(info);
+  return Response.json(await systemInfo());
 }

@@ -1,13 +1,13 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { CATALOG, fitFor } from "@/lib/catalog";
+import { CATALOG, FIT_LABEL, fitFor, memoryFor } from "@/lib/catalog";
 import { KIND_LABEL } from "@/lib/engines/presets";
 import type { EngineModels, ModelChoice } from "@/lib/types";
 import { CheckIcon, ChevronUpIcon, CubeIcon, DownloadIcon, PlusIcon } from "./icons";
 import { FitBadge } from "./FitBadge";
 import { InstallDialog } from "./InstallDialog";
-import { machineName, memoryGb, useSystemInfo } from "./useSystemInfo";
+import { describeSystem, machineName, useSystemInfo } from "./useSystemInfo";
 
 type Installing = { engine: string; name?: string; sizeGb?: number };
 
@@ -89,13 +89,13 @@ export function ModelPicker({
   }
 
   const system = useSystemInfo();
-  const ram = system ? memoryGb(system) : null;
+  const memory = system ? memoryFor(system) : null;
   const current = engines.find((e) => e.id === choice.engine);
   // Models that fit this computer first; ones too big for it last. Offered under the built-in Ollama.
-  const order = { good: 0, tight: 1, "too-big": 2 };
+  const order = { good: 0, tight: 1, slow: 2, "too-big": 3 };
   const downloadable = (installed: string[]) =>
     CATALOG.filter((c) => !installed.includes(c.name))
-      .map((c) => ({ ...c, fit: ram === null ? null : fitFor(c.sizeGb, ram) }))
+      .map((c) => ({ ...c, fit: memory === null ? null : fitFor(c.sizeGb, memory) }))
       .sort((a, b) => (a.fit && b.fit ? order[a.fit] - order[b.fit] : 0));
   const startInstall = (target: Installing) => {
     setOpen(false);
@@ -197,17 +197,16 @@ export function ModelPicker({
                       <p className={`${headingClass} mt-1 border-t border-border pt-2.5`}>
                         Available to download{engines.length > 1 ? ` to ${engine.name}` : ""}
                       </p>
-                    {system && (
+                    {system && memory && (
                       <p className="px-2.5 pb-1 text-xs text-muted">
-                        For this {machineName(system)}: {system.chip ? `${system.chip}, ` : ""}
-                        {ram} GB of memory
+                        For this {machineName(system)}: {describeSystem(system, memory)}
                       </p>
                     )}
                       {catalog.map((c) => (
                         <button
                           key={c.name}
                           onClick={() => startInstall({ engine: engine.id, name: c.name, sizeGb: c.sizeGb })}
-                          aria-label={`Download ${c.label}, about ${c.sizeGb} GB${c.fit ? `, ${c.fit === "good" ? "runs well" : c.fit === "tight" ? "tight fit" : "too big"} on this ${machineName(system)}` : ""}`}
+                          aria-label={`Download ${c.label}, about ${c.sizeGb} GB${c.fit ? `, ${FIT_LABEL[c.fit].toLowerCase()} on this ${machineName(system)}` : ""}`}
                           className={itemClass}
                         >
                           <span className="min-w-0 flex-1">
