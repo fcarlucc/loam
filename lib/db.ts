@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { BenchmarkDetails } from "./benchmark-types";
 import { migrate } from "./migrations";
 import { isKeepAlive, KEEP_ALIVE_DEFAULT, parseSettings } from "./settings";
 import type {
@@ -408,21 +409,21 @@ export function getUsage(): Usage {
 export function addBenchmark(r: Omit<BenchmarkResult, "id" | "createdAt">) {
   db()
     .prepare(
-      `INSERT INTO benchmarks (engine, model, created_at, cold, tokens, tokens_per_second, prompt_per_second, load_ms, total_ms, protocol)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO benchmarks (engine, model, created_at, cold, tokens, tokens_per_second, prompt_per_second, load_ms, total_ms, protocol, details)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(r.engine, r.model, Date.now(), r.cold ? 1 : 0, r.tokens, r.tokensPerSecond, r.promptPerSecond, r.loadMs, r.totalMs, r.protocol);
+    .run(r.engine, r.model, Date.now(), r.cold ? 1 : 0, r.tokens, r.tokensPerSecond, r.promptPerSecond, r.loadMs, r.totalMs, r.protocol, r.details ? JSON.stringify(r.details) : null);
 }
 
 export function listBenchmarks(): BenchmarkResult[] {
   const rows = db()
     .prepare(
       `SELECT id, engine, model, created_at AS createdAt, cold, tokens, tokens_per_second AS tokensPerSecond,
-              prompt_per_second AS promptPerSecond, load_ms AS loadMs, total_ms AS totalMs, protocol
+              prompt_per_second AS promptPerSecond, load_ms AS loadMs, total_ms AS totalMs, protocol, details
          FROM benchmarks ORDER BY id DESC`,
     )
-    .all() as (Omit<BenchmarkResult, "cold"> & { cold: number })[];
-  return rows.map((r) => ({ ...r, cold: r.cold === 1 }));
+    .all() as (Omit<BenchmarkResult, "cold" | "details"> & { cold: number; details: string | null })[];
+  return rows.map((r) => ({ ...r, cold: r.cold === 1, details: (parseJson(r.details) as BenchmarkDetails | undefined) ?? null }));
 }
 
 export function clearBenchmarks() {

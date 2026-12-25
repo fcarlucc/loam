@@ -34,6 +34,7 @@ export async function POST(request: Request) {
     });
     const result = {
       protocol: PROTOCOL,
+      details: null,
       engine: engine.config.id,
       model,
       cold: coldStart,
