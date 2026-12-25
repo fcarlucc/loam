@@ -125,7 +125,7 @@ test("3b. an engine too busy to answer for a moment doesn't end the first downlo
   state.change = null;
   finish();
   await expect(dialog).toHaveCount(0);
-  await expect(modelPicker(page)).toContainText("llama3.2:3b", { timeout: 15_000 });
+  await expect(modelPicker(page)).toContainText("qwen3.5:2b", { timeout: 15_000 });
 });
 
 test("4. models are there: straight to a new chat, with the largest that runs well selected", async ({ page }) => {
