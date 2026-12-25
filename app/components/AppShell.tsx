@@ -8,7 +8,7 @@ import type { ChatSettings, ChatSummary, EngineModels, ModelChoice, ModelInfo } 
 import { Chat, type ChatHandle } from "./Chat";
 import { type Command, CommandPalette, type PaletteMode, ShortcutsDialog } from "./CommandPalette";
 import { CompareView } from "./CompareView";
-import { DashboardView } from "./DashboardView";
+import { type DashboardTab, DashboardView } from "./DashboardView";
 import { EnginesDialog } from "./EnginesDialog";
 import { ModelsDialog } from "./ModelsDialog";
 import { useOllamaStatus } from "./OllamaStatus";
@@ -63,6 +63,7 @@ function paletteItems({
     { id: "composer", group: "Actions", label: "Focus the message box", keys: keysOf("focusComposer"), keywords: "write type" },
     { id: "compare", group: "Go to", label: "Compare models", keywords: "side by side" },
     { id: "dashboard", group: "Go to", label: "Usage & benchmark", keywords: "stats speed dashboard" },
+    { id: "benchmark", group: "Go to", label: "Run a benchmark", keywords: "measure speed tokens per second fast" },
     ...(canManageModels ? [{ id: "models", group: "Go to", label: "Models & memory", keywords: "download delete unload" }] : []),
     { id: "engines", group: "Go to", label: "Engines", keywords: "ollama lm studio llama.cpp mlx server" },
     { id: "theme:light", group: "Theme", label: "Light theme", current: theme === "light" },
@@ -111,6 +112,8 @@ export function AppShell() {
   const [enginesOpen, setEnginesOpen] = useState(false);
   // What the main area shows besides a chat.
   const [screen, setScreen] = useState<"chat" | "compare" | "dashboard">("chat");
+  // The dashboard's tab is kept here, so that it is found as it was left, and a command can open one directly.
+  const [dashboardTab, setDashboardTab] = useState<DashboardTab>("overview");
   // Lives here, not in Chat, so the settings sidebar stays open when another chat is opened.
   // Only Chat (rendered after hydration) reads it, so reading storage during the first render is safe.
   const [settingsOpen, setSettingsOpen] = useState(() => {
@@ -350,6 +353,10 @@ export function AppShell() {
       composer: focusComposer,
       compare: () => setScreen("compare"),
       dashboard: () => setScreen("dashboard"),
+      benchmark: () => {
+        setDashboardTab("benchmark");
+        setScreen("dashboard");
+      },
       models: () => setModelsOpen(true),
       engines: () => setEnginesOpen(true),
       help: () => setShortcutsOpen(true),
@@ -415,7 +422,13 @@ export function AppShell() {
 
       <main className="flex min-w-0 flex-1">
         {screen === "dashboard" ? (
-          <DashboardView engines={engines} onClose={() => setScreen("chat")} onOpenSidebar={() => setMobileOpen(true)} />
+          <DashboardView
+            engines={engines}
+            tab={dashboardTab}
+            onTab={setDashboardTab}
+            onClose={() => setScreen("chat")}
+            onOpenSidebar={() => setMobileOpen(true)}
+          />
         ) : screen === "compare" ? (
           <CompareView engines={engines} defaultChoice={choice} onClose={() => setScreen("chat")} onOpenSidebar={() => setMobileOpen(true)} />
         ) : (
