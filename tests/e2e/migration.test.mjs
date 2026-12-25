@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, it } from "node:test";
-import { ROOT, startApp } from "./helpers/app.mjs";
+import { apiRoutes, ROOT, startApp } from "./helpers/app.mjs";
 import { startFakeOllama } from "./helpers/fake-ollama.mjs";
 import { apiClient } from "./helpers/http.mjs";
 
@@ -64,7 +64,7 @@ describe("a database from before engines", () => {
 
     env.ollama = await startFakeOllama();
     env.app = await startApp({ ollamaUrl: env.ollama.url, dataDir: env.dataDir });
-    await env.app.ready(120_000);
+    await env.app.ready(120_000, await apiRoutes());
     env.api = apiClient(env.app.url);
     await env.api.get("/api/chats"); // the first query migrates
     env.db = new DatabaseSync(env.app.dbPath, { readOnly: true });

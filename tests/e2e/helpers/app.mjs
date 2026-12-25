@@ -2,10 +2,10 @@
 // directory and a throwaway database, so the tests never touch your chats or your running app.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, utimes } from "node:fs/promises";
+import { mkdtemp, readdir, rm, utimes } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -40,6 +40,12 @@ export function canConnect(host, port, timeout = 1000) {
     socket.once("connect", () => done(true));
     socket.once("error", () => done(false));
   });
+}
+
+// Every route of the API, with 0 in place of an id. Asking them with GET changes nothing (see suites/security.mjs).
+export async function apiRoutes() {
+  const files = await readdir(join(ROOT, "app/api"), { recursive: true });
+  return files.filter((f) => f.endsWith("route.ts")).map((f) => `/api/${dirname(f)}`.replace(/\[\w+\]/g, "0"));
 }
 
 export async function freePort() {
@@ -104,12 +110,12 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
     get url() {
       return `http://127.0.0.1:${port}`;
     },
-    // Waits until the API answers, `route` included. On a slow disk the dev server says it is ready before it has
-    // found every route, and answers 404 for the others until it has: a test about one route has to wait for it.
-    // On CI's macOS machines it sometimes stays that way (seen three times on 2026-12-25, with Next 16.3.8): it
+    // Waits until the API answers, and so does each of `routes`. On a slow disk the dev server says it is ready before it has
+    // found every route, and answers with its 404 page for the others until it has: a test waits for those it needs.
+    // On CI's macOS machines it sometimes stays that way (seen four times on 2026-12-25, with Next 16.3.8): it
     // makes its list again only when a file changes, so after 10 seconds of 404 a file is marked as changed. That
     // is said aloud, and if it doesn't help the wait ends there, since the reason must be another.
-    async ready(timeout = 60_000, route) {
+    async ready(timeout = 60_000, routes = []) {
       let fatal;
       let last = "no answer";
       let missingSince = 0;
@@ -138,10 +144,11 @@ export async function startApp({ ollamaUrl, manageOllama = false, port, args = [
           last = `/api/system: ${system.status}`;
           if (system.status === 404) return missing();
           if (!system.ok) return false;
-          if (!route) return true;
-          const { status } = await fetch(`${app.url}${route}`);
-          last = `${route}: ${status}`;
-          return status === 404 ? missing() : true;
+          // The API answers JSON, or nothing for a method it doesn't have: a page is Next's own 404.
+          const pages = await Promise.all(routes.map(async (r) => (await fetch(`${app.url}${r}`)).headers.get("content-type")?.includes("text/html")));
+          const lost = routes.filter((_, i) => pages[i]);
+          last = lost.length ? `no route for ${lost.join(", ")}` : "all routes there";
+          return lost.length ? missing() : true;
         },
         { timeout, what: () => `the app on port ${port} (last answer: ${last})\n${app.output}` },
       );

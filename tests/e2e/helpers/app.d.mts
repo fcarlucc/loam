@@ -7,6 +7,7 @@ export function sleep(ms: number): Promise<void>;
 export function waitFor<T>(check: () => T | Promise<T>, options?: { timeout?: number; every?: number; what?: string }): Promise<T>;
 export function canConnect(host: string, port: number, timeout?: number): Promise<boolean>;
 export function freePort(): Promise<number>;
+export function apiRoutes(): Promise<string[]>;
 export function exited(child: ChildProcess, timeout: number): Promise<{ code: number | null; signal: NodeJS.Signals | null } | null>;
 
 export type App = {
@@ -17,7 +18,7 @@ export type App = {
   tree: number[];
   port: number | null;
   readonly url: string;
-  ready(timeout?: number): Promise<App>;
+  ready(timeout?: number, routes?: string[]): Promise<App>;
   cleanup(): Promise<void>;
   stop(): Promise<void>;
 };
