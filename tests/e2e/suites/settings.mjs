@@ -266,6 +266,11 @@ export function settingsSuite(env) {
       await env.api.json("/api/benchmark", { method: "DELETE" });
     });
 
+    it("a reply that can't be read is said in plain words", async () => {
+      const events = await readLines(await env.api.post("/api/benchmark", { model: "garbled:latest", mode: "standard" }));
+      assert.deepEqual(events.at(-1), { type: "error", message: "Ollama sent a reply the app can't read." });
+    });
+
     it("stopping a benchmark stops the engine at once and saves nothing", async () => {
       const controller = new AbortController();
       const seen = env.ollama.chats().length;

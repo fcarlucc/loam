@@ -227,11 +227,16 @@ export class OllamaEngine implements Engine {
 
   private async *events(source: ReadableStream<Uint8Array>, request: ChatRequest): AsyncGenerator<StreamEvent> {
     let last: ChatChunk | undefined;
-    for await (const part of readNdjson<ChatChunk>(source)) {
-      if (part.error) throw new Error(part.error);
-      if (part.message?.thinking) yield { type: "thinking", text: part.message.thinking };
-      if (part.message?.content) yield { type: "content", text: part.message.content };
-      if (part.done) last = part;
+    try {
+      for await (const part of readNdjson<ChatChunk>(source)) {
+        if (part.error) throw new Error(part.error);
+        if (part.message?.thinking) yield { type: "thinking", text: part.message.thinking };
+        if (part.message?.content) yield { type: "content", text: part.message.content };
+        if (part.done) last = part;
+      }
+    } catch (e) {
+      // A line that isn't JSON: the parser's own words mean nothing to the user.
+      throw e instanceof SyntaxError ? new Error(`${this.config.name} sent a reply the app can't read.`) : e;
     }
     // Without a final chunk (the stream ended early) the reply has no stats, like a stopped one.
     if (!last) return yield { type: "done" };

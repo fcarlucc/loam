@@ -267,7 +267,7 @@ export function engineChatSuite(env, target) {
       assert.equal(r.status, 200);
       assert.equal(r.types.at(-1), "error");
       assert.ok(r.types.includes("delta"), "some text had been streamed");
-      assert.ok(r.error, "the error names what went wrong");
+      assert.match(r.error, /^.+ sent a reply the app can't read\.$/);
       const [, reply] = env.db.messages(r.id);
       assert.equal(reply?.content, r.text, "the partial reply is saved");
       assert.equal(reply.stats, null, "without stats");
