@@ -425,3 +425,28 @@ test("a question over the limit stays in the box, unsent, and the page says the 
     asked.length = 0;
   }
 });
+
+test("a long question leaves the answers in sight for the vote, and a short one stays there with them", async ({ page }) => {
+  await openArena(page, [A, B], 0);
+  await answerWith(page, { [A]: "The first answer.\n\n".repeat(40), [B]: "The second answer.\n\n".repeat(40) });
+  await ask(page, "a long question ".repeat(400));
+  await expect(votes(page)).toBeFocused();
+  for (const side of ["A", "B"] as const) await expect(answer(page, side).locator("p").first()).toBeInViewport({ ratio: 1 });
+  await votes(page).getByRole("button", { name: "A is better" }).click();
+  await ask(page, "a short question");
+  await expect(votes(page)).toBeFocused();
+  await expect(page.getByRole("main").getByText("a short question")).toBeInViewport({ ratio: 1 });
+  await expect(answer(page, "A").locator("p").first()).toBeInViewport({ ratio: 1 });
+});
+
+test("a very long model name keeps a readable width beside the choice", async ({ page }) => {
+  const long = "hf.co/a-very-long-publisher-name/An-Extremely-Long-Model-Name-With-Many-Words-Instruct-GGUF:Q4_K_M";
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await openArena(page, [long, A], 0);
+  await answerWith(page, { [long]: "one", [A]: "two" });
+  await ask(page, "hello");
+  await votes(page).getByRole("button", { name: "A is better" }).click();
+  const name = answer(page, "A").getByRole("heading").getByText(long);
+  expect((await name.boundingBox())!.width).toBeGreaterThanOrEqual(120);
+  await expect(answer(page, "A").getByText("Your choice")).toBeVisible();
+});

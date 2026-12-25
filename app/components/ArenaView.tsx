@@ -43,6 +43,7 @@ export function ArenaView({ options, anyOnline, onContinued }: { options: Conten
   const voteRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const answersRef = useRef<HTMLDivElement>(null);
   const againRef = useRef<HTMLButtonElement>(null);
   const stopRef = useRef<HTMLButtonElement>(null);
   // The round on screen: what the server answers about an earlier one, or after the page was left, is ignored.
@@ -139,7 +140,12 @@ export function ArenaView({ options, anyOnline, onContinued }: { options: Conten
   // The keyboard follows the round: to the vote when both answers are in, then to what it revealed.
   useEffect(() => {
     if (!voting) return;
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    const view = scrollRef.current;
+    if (view && answersRef.current) {
+      // From the question, unless it is so long that the answers would be out of sight: then from the answers.
+      const top = answersRef.current.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop;
+      view.scrollTop = top > view.clientHeight / 2 ? top - 16 : 0;
+    }
     voteRef.current?.focus({ preventScroll: true });
   }, [voting]);
   useEffect(() => {
@@ -251,7 +257,7 @@ export function ArenaView({ options, anyOnline, onContinued }: { options: Conten
                     )}
                   </div>
                 )}
-                <div className="grid gap-4 md:grid-cols-2">
+                <div ref={answersRef} className="grid gap-4 md:grid-cols-2">
                   {answers.map((a, i) => (
                     <section
                       key={i}
@@ -259,9 +265,9 @@ export function ArenaView({ options, anyOnline, onContinued }: { options: Conten
                       className={`arena-in flex min-w-0 flex-col gap-3 rounded-xl border bg-bg p-4 ${winner === i ? "border-accent" : "border-border"}`}
                     >
                       {/* Stays in sight while a long answer scrolls: on a phone one is under the other. */}
-                      <h2 className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center gap-2.5 rounded-t-xl bg-bg px-4 pb-2 pt-4 text-sm">
+                      <h2 className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-2.5 rounded-t-xl bg-bg px-4 pb-2 pt-4 text-sm">
                         <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm font-semibold ${winner === i ? "bg-accent-grad text-accent-fg" : "bg-surface-2"}`}>{SIDES[i]}</span>
-                        {revealed && <span className="arena-in min-w-0 break-all font-mono text-xs">{a.model}</span>}
+                        {revealed && <span className="arena-in min-w-0 flex-1 basis-32 break-all font-mono text-xs">{a.model}</span>}
                         {winner === i && (
                           <span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-medium">
                             <CheckIcon width={14} height={14} className="text-accent" />
