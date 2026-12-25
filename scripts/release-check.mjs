@@ -34,12 +34,13 @@ export async function npmState(version, { fetchFn = fetch } = {}) {
   }
 }
 
-export function problemsWith({ version, ref, packageVersion, changelog, tag, npm }) {
+export function problemsWith({ version, ref, packageVersion, lockVersion = packageVersion, changelog, tag, npm }) {
   // x.y.z only: a pre-release would become what `npx loam-ai` installs, for want of a dist-tag of its own.
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version ?? "")) return ["The version must be written as 1.2.3."];
   const problems = [];
   if (ref !== "refs/heads/main") problems.push(`A release is made from main, not from ${ref || "(unknown)"}.`);
   if (version !== packageVersion) problems.push(`package.json says ${packageVersion}, not ${version}.`);
+  if (lockVersion !== packageVersion) problems.push(`package-lock.json says ${lockVersion}, package.json ${packageVersion}.`);
   if (changelog === null) problems.push("There is no CHANGELOG.md.");
   else if (!changelogSection(changelog, version)) problems.push(`CHANGELOG.md has no section for ${version}, or an empty one.`);
   if (tag !== "free") problems.push(tag === "taken" ? `The tag v${version} exists already.` : `Couldn't find out whether the tag v${version} exists.`);
@@ -55,6 +56,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     version,
     ref: process.env.RELEASE_REF,
     packageVersion: JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version,
+    lockVersion: JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8")).version,
     changelog: existsSync(file) ? readFileSync(file, "utf8") : null,
     tag: valid ? tagState(version) : "unknown",
     npm: valid ? await npmState(version) : "unknown",

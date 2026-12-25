@@ -15,6 +15,7 @@ describe("what stops a release", () => {
       [{ ref: "refs/heads/feature" }, /from main/],
       [{ ref: undefined }, /from main/],
       [{ packageVersion: "0.1.0" }, /package\.json says 0\.1\.0/],
+      [{ lockVersion: "0.1.0" }, /package-lock\.json says 0\.1\.0/],
       [{ changelog: null }, /no CHANGELOG/],
       [{ changelog: "## [0.2.0]\n\n## [0.1.0]\n\nFirst." }, /an empty one/],
       [{ tag: "taken" }, /tag v0\.2\.0 exists/],
