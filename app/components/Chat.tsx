@@ -11,7 +11,8 @@ import { keysOf } from "@/lib/shortcuts";
 import { hasCustomSettings } from "@/lib/settings";
 import { MAX_TEMPORARY_MESSAGES, TEMPORARY_FILES_TOO_BIG, TEMPORARY_TOO_LONG } from "@/lib/temporary";
 import type { ChatEvent, ChatMessage, ChatSettings as Settings, ChatSummary, EngineModels, ModelChoice, ModelInfo, NewAttachment, Versions } from "@/lib/types";
-import { ArtifactPanel, ArtifactPreview } from "./ArtifactPanel";
+import { ArtifactPreview } from "./artifact-preview";
+import { ArtifactPanel } from "./ArtifactPanel";
 import { acceptFor, AttachmentChips, blobOf, metaOf, readFiles, sizeOf, textTokens } from "./Attachments";
 import { CopyButton } from "./CopyButton";
 import {

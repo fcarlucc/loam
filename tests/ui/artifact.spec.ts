@@ -218,6 +218,45 @@ test("a drawing is shown without its scripts, and saved with its shapes only", a
   expect(file.text).not.toMatch(/script|onload|outside/);
 });
 
+test("a CSV is shown as a table, and saved as it was written", async ({ page }) => {
+  await openApp(page);
+  const csv = 'Name;Price;Note\nCaffè;1,20;"hot; ""strong"""\n<img src=https://outside.example/a.png>;2,00;=1+1';
+  await reply(page, block("csv", csv));
+  await lastReply(page).getByRole("button", { name: "Preview", exact: true }).click();
+  const table = panel(page).getByRole("table");
+  await expect(table.getByRole("columnheader")).toHaveText(["Name", "Price", "Note"]);
+  await expect(table.getByRole("cell")).toHaveText(["Caffè", "1,20", 'hot; "strong"', "<img src=https://outside.example/a.png>", "2,00", "=1+1"]);
+  await expect(panel(page).locator("iframe, img")).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: "Start the preview over" })).toHaveCount(0);
+  const file = await save(page);
+  expect(file).toEqual({ name: "table.csv", text: `${csv}\n` });
+  await panel(page).getByRole("button", { name: "Close preview" }).press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test("a Markdown document is shown as replies are, with no HTML and no images, and saved as it was written", async ({ page }) => {
+  await openApp(page);
+  const text = "# Trip to Rome\n\nSee the **Forum**.\n\n| Day | Where |\n| --- | --- |\n| 1 | Trastevere |\n\n```html\n<p>inner</p>\n```\n\n<script>document.title = 'ran'</script>\n\n![map](https://outside.example/map.png)";
+  await reply(page, ["````markdown", text, "````"].join("\n"));
+  await lastReply(page).getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(panel(page).getByRole("heading", { name: "Trip to Rome" })).toBeVisible();
+  await expect(panel(page).getByRole("cell", { name: "Trastevere" })).toBeVisible();
+  await expect(panel(page).getByRole("link", { name: "map (image link)" })).toBeVisible();
+  await expect(panel(page).locator("iframe, img, script")).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: "Preview", exact: true })).toHaveCount(0); // no preview in a preview
+  expect(await page.title()).not.toBe("ran");
+  const file = await save(page);
+  expect(file).toEqual({ name: "trip-to-rome.md", text: `${text}\n` });
+});
+
+test("a long table shows its first rows, and says so", async ({ page }) => {
+  await openApp(page);
+  await reply(page, block("csv", ["n,double", ...Array.from({ length: 1200 }, (_, i) => `${i},${i * 2}`)].join("\n")));
+  await lastReply(page).getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(panel(page).getByRole("note")).toContainText("Showing 1000 of 1200 rows");
+  await expect(panel(page).getByRole("row")).toHaveCount(1001);
+});
+
 test("other code, and code still being written, has no preview", async ({ page }) => {
   await openApp(page);
   await reply(page, `${block("js", "console.log(1)")}\n\n${block("html", "<p>one</p>").slice(0, -4)}`);
