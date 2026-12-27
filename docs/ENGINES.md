@@ -8,7 +8,7 @@ How the app talks to local AI servers. Which engines are supported and how to ad
 | | Ollama | LM Studio, llama.cpp, MLX |
 | --- | --- | --- |
 | Chat, streaming, stop, edit, regenerate, branch, search | ✓ | ✓ |
-| Text attachments | ✓ | ✓ |
+| Text and PDF attachments | ✓ | ✓ |
 | Image attachments | models that can see | sent to the model, which may refuse them |
 | Reasoning shown apart from the reply | ✓ | ✓ when the server sends it (`reasoning_content`) |
 | Reasoning off / on / level per chat | ✓ | set it in the server |

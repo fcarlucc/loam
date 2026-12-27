@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { check, chooseLicense, copiedInto, distributed, EXCEPTIONS, licenseOf, render } from "../../scripts/licenses.mjs";
+import { carriedBy, check, chooseLicense, copiedInto, distributed, EXCEPTIONS, licenseOf, render } from "../../scripts/licenses.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const MIT = "Permission is hereby granted, free of charge, to any person";
@@ -71,6 +71,13 @@ describe("the licenses of what the package carries", () => {
     assert.deepEqual(check([{ name: "plain", version: "2.0.0" }], none).problems, ["plain 2.0.0: no license named", "plain 2.0.0: no license text"]);
   });
 
+  it("a text nobody has looked at, among those a package carries, stops the packing", () => {
+    const { dir: path } = pkg("reader", { LICENSE_KNOWN: MIT, LICENSE_NEW: MIT });
+    const { problems } = check(carriedBy("reader", path, { folder: ".", files: { LICENSE_KNOWN: ["Known", "MIT"] } }), none);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /^LICENSE_NEW, in reader/);
+  });
+
   it("the source of what is under the EPL is pointed at in the version that is carried", () => {
     const { version } = JSON.parse(readFileSync(join(ROOT, "node_modules", "elkjs", "package.json"), "utf8"));
     assert.ok(EXCEPTIONS.elkjs.note.includes(`https://github.com/kieler/elkjs/tree/${version} `), `elkjs is now ${version}: check that its repository has that tag, and update the note`);
@@ -84,6 +91,8 @@ describe("the licenses of what the package carries", () => {
     for (const name of Object.keys(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies)) assert.ok(named.has(name), name);
     for (const name of ["highlight.js", "d3-shape", "elkjs", "dompurify", "tailwindcss", "Geist and Geist Mono (fonts)",
       // Not dependencies: copied into Mermaid's files.
-      "langium", "chevrotain-allstar", "vscode-jsonrpc", "vscode-uri", "path-browserify", "fastdom", "js-yaml"]) assert.ok(named.has(name), name);
+      "langium", "chevrotain-allstar", "vscode-jsonrpc", "vscode-uri", "path-browserify", "fastdom", "js-yaml",
+      // Inside the library that reads PDFs.
+      "PDF.js, in unpdf", "OpenJPEG, in unpdf"]) assert.ok(named.has(name), name);
   });
 });

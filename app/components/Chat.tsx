@@ -170,6 +170,7 @@ export function Chat({
   const [highlight, setHighlight] = useState<number | null>(focusMessageId);
   // Files waiting in the composer, what was wrong with the last ones added, and whether files hover over the chat.
   const [pending, setPending] = useState<NewAttachment[]>([]);
+  const [reading, setReading] = useState(0); // files being read: a PDF takes a moment, and a message sent meanwhile would go without it
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -310,7 +311,7 @@ export function Chat({
 
   function sendDraft(compacted = false) {
     const content = draft.trim();
-    if (!ready || temporaryFull || (!content && !pending.length)) return; // a draft that can't be sent yet stays in the box
+    if (!ready || reading || temporaryFull || (!content && !pending.length)) return; // a draft that can't be sent yet stays in the box
     // Compacting first, when the chat asks for it: the message stays in the box until the summary is in.
     if (!compacted && settings.autoCompact && nearlyFullNow && !compactedNow && canCompact) {
       sendAfterCompact.current = true;
@@ -332,7 +333,8 @@ export function Chat({
   // Files picked, dropped or pasted join the composer; the ones that can't are named under it.
   async function addFiles(files: File[]) {
     if (!files.length) return;
-    const { accepted, refused } = await readFiles(files, { canSee, room: MAX_ATTACHMENTS - pending.length });
+    setReading((n) => n + 1);
+    const { accepted, refused } = await readFiles(files, { canSee, room: MAX_ATTACHMENTS - pending.length }).finally(() => setReading((n) => n - 1));
     setPending((p) => [...p, ...accepted].slice(0, MAX_ATTACHMENTS));
     setFileError(refused.length ? refused.join(" · ") : null);
   }
@@ -1012,6 +1014,11 @@ export function Chat({
                 </button>
               </p>
             )}
+            {reading > 0 && (
+              <p role="status" className="px-2 pb-1 text-xs text-muted">
+                Reading the files…
+              </p>
+            )}
             {temporaryFull && <p className="px-2 pb-1 text-xs text-danger">{temporaryFull}</p>}
             {filesTooBig && (
               <p className="px-2 pb-1 text-xs text-danger">
@@ -1036,7 +1043,7 @@ export function Chat({
                   onClick={() => fileInputRef.current?.click()}
                   disabled={!online}
                   aria-label="Attach files"
-                  title={canSee === false ? "Attach text files (this model can't see images)" : "Attach text files or images"}
+                  title={canSee === false ? "Attach text files or PDFs (this model can't see images)" : "Attach text files, PDFs or images"}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-40"
                 >
                   <PaperclipIcon width={16} height={16} />
@@ -1058,7 +1065,7 @@ export function Chat({
               ) : (
                 <button
                   onClick={() => sendDraft()}
-                  disabled={!ready || !!temporaryFull || (!draft.trim() && !pending.length)}
+                  disabled={!ready || reading > 0 || !!temporaryFull || (!draft.trim() && !pending.length)}
                   aria-label="Send"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-grad text-accent-fg transition-opacity disabled:opacity-30"
                 >

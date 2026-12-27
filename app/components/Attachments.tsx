@@ -2,6 +2,7 @@
 
 import { IMAGE_TYPES, MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_TEXT_CHARS } from "@/lib/attachments";
 import { formatFileSize } from "@/lib/format";
+import { isPdf, readPdf } from "@/lib/pdf";
 import type { Attachment, NewAttachment } from "@/lib/types";
 import { FileIcon, XIcon } from "./icons";
 
@@ -9,7 +10,7 @@ import { FileIcon, XIcon } from "./icons";
 const TEXT_EXTENSIONS =
   ".txt,.md,.markdown,.json,.yaml,.yml,.toml,.xml,.csv,.tsv,.log,.ini,.env,.sql,.sh,.zsh,.bash,.py,.js,.mjs,.cjs,.ts,.tsx,.jsx,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cpp,.hpp,.cs,.php,.html,.css,.scss";
 // `canSee` is undefined while the model's details aren't known: images are taken, and the server has the last word.
-export const acceptFor = (canSee: boolean | undefined) => `text/*,${TEXT_EXTENSIONS}${canSee === false ? "" : ",image/*"}`;
+export const acceptFor = (canSee: boolean | undefined) => `text/*,.pdf,application/pdf,${TEXT_EXTENSIONS}${canSee === false ? "" : ",image/*"}`;
 
 const IMAGE_MAX_SIDE = 1024; // images are shrunk to this before they leave the page: plenty for a model, small to keep
 const TOO_LONG = `text files may have up to ${MAX_TEXT_CHARS / 1000}K characters`;
@@ -42,8 +43,8 @@ function looksLikeText(text: string) {
   return odd <= sample.length / 50;
 }
 
-// Reads the files the user picked, dropped or pasted: text files as text, images resized and re-encoded.
-// Returns what can be sent, and one line per file that can't.
+// Reads the files the user picked, dropped or pasted: text files as text, PDFs as the text in them, images resized
+// and re-encoded. Returns what can be sent, and one line per file that can't, or that is missing something.
 export async function readFiles(files: File[], { canSee, room }: { canSee: boolean | undefined; room: number }) {
   const accepted: NewAttachment[] = [];
   const refused: string[] = [];
@@ -59,6 +60,10 @@ export async function readFiles(files: File[], { canSee, room }: { canSee: boole
           refused.push(`${file.name}: couldn't read this image`);
         }
       }
+    } else if (isPdf(file)) {
+      const { text, note } = await readPdf(file);
+      if (text !== undefined) accepted.push({ name: file.name, type: "application/pdf", kind: "text", data: text });
+      if (note) refused.push(`${file.name}: ${note}`);
     } else if (file.size > MAX_TEXT_CHARS * 4) {
       refused.push(`${file.name}: ${TOO_LONG}`);
     } else {

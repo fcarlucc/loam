@@ -74,6 +74,30 @@ const INSIDE = {
   undici: [{ name: "llhttp", version: "" }],
 };
 
+// Packages that keep the texts of what they carry in a folder of their own: whose each file is, and its license. A file
+// not named here stops the packing, so nothing new gets in unseen.
+export const CARRIED = {
+  unpdf: {
+    folder: "dist/licenses",
+    files: {
+      LICENSE_PDFJS: ["PDF.js", "Apache-2.0"],
+      LICENSE_PDFJS_JBIG2: ["PDF.js (JBIG2 decoder)", "Apache-2.0"],
+      LICENSE_PDFJS_OPENJPEG: ["PDF.js (OpenJPEG decoder)", "BSD-2-Clause"],
+      LICENSE_PDFJS_QCMS: ["PDF.js (qcms)", "MIT"],
+      LICENSE_JBIG2: ["PDFium (JBIG2)", "BSD-3-Clause"],
+      LICENSE_OPENJPEG: ["OpenJPEG", "BSD-2-Clause"],
+      LICENSE_QCMS: ["qcms", "MIT"],
+      LICENSE_BROTLI: ["Brotli", "MIT"],
+    },
+  },
+};
+export function carriedBy(name, dir, { folder, files } = CARRIED[name]) {
+  return readdirSync(join(dir, folder)).map((file) => {
+    const [label, declared] = files[file] ?? [file];
+    return { name: `${label}, in ${name}`, version: "", text: readFileSync(join(dir, folder, file), "utf8").trim(), declared: declared ?? "of an unknown file" };
+  });
+}
+
 // "(MPL-2.0 OR Apache-2.0)" lets the user of the code choose: the first allowed one is taken. Anything joined by
 // AND, or not on the list, gives null.
 export function chooseLicense(expression, allowed = ALLOWED) {
@@ -148,6 +172,7 @@ export function distributed({ root = ROOT, out }) {
     const dir = join(root, path);
     add({ name: path.replace(/^.*node_modules\//, ""), version: entry.version, dir, declared: entry.license ?? json(join(dir, "package.json")).license });
   }
+  for (const { name, dir } of [...list.values()]) if (CARRIED[name]) carriedBy(name, dir).forEach(add);
   const carried = join(out, "node_modules");
   for (const name of names(carried)) {
     const manifest = json(join(carried, name, "package.json"));
