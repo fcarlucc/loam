@@ -18,6 +18,11 @@ things work.
 
 - **Preview the pages and drawings a model writes** (HTML and SVG) next to the chat, and save them as a file. A preview
   starts only when you ask, and can reach neither the internet nor your chats.
+### Added
+
+- **Export and import chats**: a chat as Markdown to read or share, one or all of them as JSON with every version and
+  file, and back in. Exports from Open WebUI, ChatGPT and Claude can be imported too. Everything is read on your
+  computer, and imported replies don't count in the usage figures.
 
 ## [0.2.0] - 2026-12-25
 

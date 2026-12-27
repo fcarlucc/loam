@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ChatSummary, EngineModels } from "@/lib/types";
-import { ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PlugIcon, PlusIcon, TrashIcon } from "./icons";
+import { ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PlugIcon, PlusIcon, TransferIcon, TrashIcon } from "./icons";
 import { EngineStatus } from "./EngineStatus";
 import type { useOllamaStatus } from "./OllamaStatus";
 import { NotifyToggle } from "./NotifyToggle";
@@ -151,6 +151,7 @@ export function Sidebar({
   onRename,
   onOpenModels,
   onOpenEngines,
+  onOpenFiles,
   onOpenResult,
   onOpenDiscover,
   onOpenCompare,
@@ -168,6 +169,7 @@ export function Sidebar({
   onRename: (id: number, title: string) => void;
   onOpenModels: () => void;
   onOpenEngines: () => void;
+  onOpenFiles: () => void;
   onOpenResult: (chatId: number, messageId: number | null) => void;
   onOpenDiscover: () => void;
   onOpenCompare: () => void;
@@ -267,6 +269,14 @@ export function Sidebar({
         <div className="flex min-w-0 flex-1 flex-col">
           <ThemeToggle />
         </div>
+        <button
+          onClick={onOpenFiles}
+          aria-label="Import and export chats"
+          title="Import and export chats"
+          className="flex w-9 shrink-0 items-center justify-center rounded-lg border border-border surface-glossy text-muted transition-colors hover:text-fg"
+        >
+          <TransferIcon width={16} height={16} />
+        </button>
         <NotifyToggle />
       </div>
     </div>
