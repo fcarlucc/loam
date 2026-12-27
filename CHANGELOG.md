@@ -14,6 +14,10 @@ things work.
 
 - **Attach PDFs**: their text is taken out on your computer and goes to the model like a text file's. A scan has no text
   to take, and Loam says so, as it does for the pages without any and for files with a password.
+### Added
+
+- **Preview the pages and drawings a model writes** (HTML and SVG) next to the chat, and save them as a file. A preview
+  starts only when you ask, and can reach neither the internet nor your chats.
 
 ## [0.2.0] - 2026-12-25
 
