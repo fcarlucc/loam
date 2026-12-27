@@ -42,6 +42,7 @@ export type ChatSummary = {
   updated_at: number;
   settings: ChatSettings;
   branch_of: number | null; // the chat this one was branched off, while it exists
+  pinned: boolean; // kept at the top of the list
 };
 // Other versions of the same message (edits of a user message, regenerations of a reply), oldest first.
 export type Versions = { ids: number[]; index: number };

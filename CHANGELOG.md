@@ -27,6 +27,9 @@ things work.
 
 - **Back up and restore**: every chat, its files and the settings in one file, saved while you go on using Loam. A backup
   is checked, and shows what it holds, before it replaces anything, and what it replaces is kept.
+### Added
+
+- **Pin a chat** to keep it at the top of the list, from its row or the command palette.
 
 ## [0.2.0] - 2026-12-25
 

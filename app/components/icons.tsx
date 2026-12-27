@@ -23,6 +23,8 @@ export const TransferIcon = (p: SVGProps<SVGSVGElement>) => (
 // A box things are put away in.
 export const ArchiveIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" /></svg>
+export const PinIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M9 3h6M10 3v6l-3 4v2h10v-2l-3-4V3M12 15v6" /></svg>
 );
 export const SunIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>

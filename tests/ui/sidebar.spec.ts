@@ -79,3 +79,40 @@ test("full-text search opens the right chat at the right message", async ({ page
   await expect(results).toHaveCount(0);
   await expect(chatInSidebar(page, title)).toHaveAttribute("aria-current", "page");
 });
+
+test("a pinned chat stays at the top, from its row or from the palette", async ({ page, api }) => {
+  await openApp(page);
+  const kept = unique("keep me");
+  const newer = unique("newer");
+  await startChat(page, kept);
+  const pinned = sidebar(page).locator("section").filter({ has: page.getByRole("heading", { name: "Pinned" }) });
+  const row = pinned.getByRole("button", { name: kept, exact: true });
+  const button = page.getByRole("button", { name: `Pin chat "${kept}"` });
+  await expect(pinned).toHaveCount(0);
+
+  // With the keyboard, which stays on the button although the row moves.
+  await button.focus();
+  await button.press("Enter");
+  await expect(row).toBeVisible();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(button).toBeFocused();
+
+  await page.getByRole("button", { name: "New chat", exact: true }).first().click();
+  await startChat(page, newer);
+  await expect(sidebar(page).getByRole("heading").first()).toHaveText("Pinned");
+  await expect(pinned.getByRole("button", { name: newer, exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(row).toBeVisible();
+
+  await row.click();
+  await expect(chatTitle(page)).toHaveText(kept);
+  await page.keyboard.press((await page.evaluate(() => /mac/i.test((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform))) ? "Meta+k" : "Control+k");
+  await page.getByRole("combobox", { name: "Command", exact: true }).fill("unpin");
+  await expect(page.getByRole("option", { name: "Unpin chat" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(pinned).toHaveCount(0);
+  await expect(chatInSidebar(page, kept)).toBeVisible();
+
+  const { chats } = (await (await api.get("/api/chats")).json()) as { chats: { title: string; pinned: boolean }[] };
+  expect(chats.find((c) => c.title === kept)?.pinned).toBe(false);
+});
