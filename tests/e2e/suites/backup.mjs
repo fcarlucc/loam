@@ -52,7 +52,16 @@ export function backupSuite(env) {
       assert.equal(restored.status, 200, JSON.stringify(restored.data));
       assert.equal((await env.api.json("/api/chats")).data.chats.length, n);
       assert.equal((await env.api.json(`/api/chats/${later.id}`)).status, 404);
-      const { messages } = (await env.api.json(`/api/chats/${kept.id}`)).data;
+      // Every chat has a number never used here: a page left open on the old ones can't reach another by mistake.
+      const { chats } = (await env.api.json("/api/chats")).data;
+      assert.ok(chats.every((c) => c.id > later.id));
+      for (const old of [kept.id, later.id]) {
+        assert.equal((await env.api.json(`/api/chats/${old}`, { method: "DELETE" })).status, 404);
+        assert.equal((await env.api.json("/api/chat", { method: "POST", body: { chatId: old, content: "to the old one", model: "fake:latest" } })).status, 404);
+      }
+      assert.equal((await env.api.json("/api/chats")).data.chats.length, n);
+      const now = chats.find((c) => c.title === "Kept in the backup").id;
+      const { messages } = (await env.api.json(`/api/chats/${now}`)).data;
       assert.equal(messages[0].content, "Kept in the backup");
       const [big, page] = messages[0].attachments;
       assert.equal((await (await env.api.get(`/api/attachments/${big.id}`)).arrayBuffer()).byteLength, 12_000_000);
@@ -67,8 +76,48 @@ export function backupSuite(env) {
       assert.equal((await act(id, "restore")).status, 404, "once only");
 
       // And the app goes on: a reply is written to the restored chat.
-      const more = await chat(env.api, { chatId: kept.id, content: "and more", model: "fake:latest" });
-      assert.equal(more.id, kept.id);
+      const more = await chat(env.api, { chatId: now, content: "and more", model: "fake:latest" });
+      assert.equal(more.id, now);
+    });
+
+    it("a message on its way while a backup is restored is written nowhere", async () => {
+      const old = await chat(env.api, { chatId: null, content: "Before the restore", model: "fake:latest" });
+      const id = await upload(await download());
+      assert.equal((await act(id, "check")).status, 200);
+      env.ollama.installed.set("unasked:latest", { size: 1 }); // the app doesn't know yet what it can do, and asks
+      const release = env.ollama.holdShow();
+      try {
+        const seen = env.ollama.requests.length;
+        const sending = env.api.json("/api/chat", { method: "POST", body: { chatId: old.id, content: "Too late", model: "unasked:latest" } });
+        await waitFor(() => env.ollama.since(seen).some((r) => r.path === "/api/show"), { what: "the app to ask about the model" });
+        assert.equal((await act(id, "restore")).status, 200);
+        const before = env.db.counts();
+        release();
+        assert.equal((await sending).status, 409);
+        assert.deepEqual(env.db.counts(), before);
+      } finally {
+        release();
+        env.ollama.installed.delete("unasked:latest");
+      }
+    });
+
+    it("what was there is kept even if a restore fails", async () => {
+      const id = await upload(await download());
+      const { data } = await act(id, "check");
+      const copies = () => readdirSync(join(env.app.dataDir, "backups")).length;
+      const before = copies();
+      // A database that refuses the chats of the backup.
+      const db = new DatabaseSync(join(env.app.dataDir, "loam.db"));
+      db.exec("CREATE TRIGGER refuse BEFORE INSERT ON chats BEGIN SELECT RAISE(ABORT, 'refused'); END");
+      try {
+        const res = await act(id, "restore").catch(() => ({ status: 500 })); // some servers answer, some just fail
+        assert.equal(res.status, 500);
+      } finally {
+        db.exec("DROP TRIGGER refuse");
+        db.close();
+      }
+      assert.equal(copies(), before + 1);
+      assert.equal((await env.api.json("/api/chats")).data.chats.length, data.summary.chats, "nothing was replaced");
     });
 
     it("a piece out of place, a file that isn't a backup and an unknown id are refused", async () => {

@@ -1,15 +1,14 @@
-import { createReadStream, mkdtempSync, rmSync, statSync } from "node:fs";
-import os from "node:os";
+import { createReadStream, statSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { saveBackup } from "@/lib/db";
 import { jsonError } from "@/lib/http";
+import { tempFolder } from "@/lib/temp-folder";
 
 // One file with every chat, its files and the settings, for the user to keep (see lib/backup.ts). A POST, not a link:
 // no other page can start it, and the answer is only read by the app's own.
 export async function POST() {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "loam-backup-"));
-  const drop = () => rmSync(dir, { recursive: true, force: true });
+  const { dir, drop } = tempFolder("loam-backup-");
   try {
     const file = path.join(dir, "backup.db");
     saveBackup(file);

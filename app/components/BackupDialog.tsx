@@ -43,6 +43,15 @@ export function BackupDialog({ chatCount, onClose }: { chatCount: number; onClos
     uploadId.current = null;
   };
 
+  // The tab is closed halfway: the file already sent holds chats, and isn't to wait there for nothing.
+  useEffect(() => {
+    const leave = () => {
+      if (uploadId.current) void fetch(`/api/restore/${uploadId.current}`, { method: "DELETE", keepalive: true }).catch(() => {});
+    };
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, []);
+
   function close() {
     if (restore.step === "restoring") return;
     // Everything on the page came from the chats that were replaced.

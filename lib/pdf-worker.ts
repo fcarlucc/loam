@@ -6,4 +6,10 @@ const scope = globalThis as unknown as { onmessage: ((e: MessageEvent<Uint8Array
 // worker by this function, so it isn't to find it.
 const answer = scope.postMessage.bind(scope);
 scope.postMessage = undefined as never;
-scope.onmessage = (e) => void pdfText(e.data).then(answer);
+// Served by the app itself, from public/cmaps.
+async function readMap(name: string) {
+  const res = await fetch(new URL(`/cmaps/${encodeURIComponent(name)}`, globalThis.location.origin));
+  if (!res.ok) throw new Error(`No ${name}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+scope.onmessage = (e) => void pdfText(e.data, readMap).then(answer);

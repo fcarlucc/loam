@@ -49,6 +49,18 @@ test("a PDF is read in the page, and its text goes to the model", async ({ page,
   expect(ollama.chats().some((r) => r.body.messages?.at(-1)?.content.includes(`--- Attached file: report.pdf ---\nResults of ${text}`))).toBe(true);
 });
 
+test("a PDF in Japanese is read with the tables the app carries", async ({ page }) => {
+  const { japanesePdf } = await import("../unit/helpers/pdf.mjs");
+  await openApp(page);
+  await attach(page, { name: "invoice.pdf", mimeType: "application/pdf", buffer: japanesePdf("Invoice 2026") });
+  await expect(page.getByRole("button", { name: "Remove invoice.pdf" })).toBeVisible();
+  const text = unique("invoice");
+  await send(page, say(text));
+  await expect(lastReply(page)).toContainText(text);
+  const link = userMessages(page).last().getByRole("link", { name: /invoice\.pdf/ });
+  expect(await (await page.request.get((await link.getAttribute("href"))!)).text()).toBe("Invoice 2026\n日本語");
+});
+
 test("a PDF with nothing to read is refused with the reason", async ({ page }) => {
   const { pdf } = await import("../unit/helpers/pdf.mjs");
   await openApp(page);

@@ -45,6 +45,7 @@ export async function startFakeOllama({ port: wanted = 0 } = {}) {
   const installed = new Map(Object.entries(MODELS).map(([name, m]) => [name, { ...m }]));
   const loaded = new Map(); // model -> expires_at
   let cached = 0; // see reuse
+  let showing; // see holdShow
   let failing = []; // whether each of the next streamed chats fails (see failNext)
   const requests = []; // { method, path, body, at, aborted, chunks, finished }
 
@@ -89,6 +90,7 @@ export async function startFakeOllama({ port: wanted = 0 } = {}) {
         });
 
       case "POST /api/show":
+        await showing;
         if (!spec) return notFound(body.model);
         return json(200, {
           model_info: { "general.architecture": "fake", "fake.context_length": 8192 },
@@ -230,6 +232,12 @@ export async function startFakeOllama({ port: wanted = 0 } = {}) {
     since: (n) => requests.slice(n), // requests made after `requests.length` was n
     reuse: (n) => (cached = n), // tokens every prompt finds in the cache; 0: not said, like older versions
     failNext: (list) => (failing = [...list]), // [false, true]: the second streamed chat from now fails
+    // Questions about a model wait until the function returned is called.
+    holdShow() {
+      let release;
+      showing = new Promise((resolve) => (release = resolve));
+      return release;
+    },
     pause: stopListening, // Ollama "stopped": connections are refused
     resume: listen,
     // As if no model had been downloaded yet, and back to the usual ones.

@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { BenchmarkDetails } from "./benchmark-types";
 import type { ArenaVote } from "./arena";
 import type { FileChat } from "./chat-file";
-import { restoreBackup, writeBackup } from "./backup";
+import { restoreBackup, UNLINK_MESSAGES, writeBackup } from "./backup";
 import { openDatabase } from "./data-dir";
 import { migrate } from "./migrations";
 import { isKeepAlive, KEEP_ALIVE_DEFAULT, parseSettings } from "./settings";
@@ -45,7 +45,7 @@ function db() {
 }
 
 // How many times a backup has been restored since the app started. What waits for an engine and then writes to a chat
-// compares it with what it was before: after a restore the same id can be another chat.
+// compares it with what it was before: the chat it was for is gone.
 export const restoreCount = () => g.__restores ?? 0;
 
 // Everything, in one file (see lib/backup.ts).
@@ -59,8 +59,11 @@ export function restoreFrom(file: string) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const copy = path.join(dir, `before-restore-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
   writeBackup(db(), copy);
-  restoreBackup(db(), file);
-  g.__restores = restoreCount() + 1;
+  try {
+    restoreBackup(db(), file);
+  } finally {
+    g.__restores = restoreCount() + 1; // even if it fails: it may have been after the chats were replaced
+  }
   return copy;
 }
 
@@ -143,7 +146,10 @@ export function updateChat(id: number, fields: { title?: string; engine?: string
 // keep words of deleted messages in old segments) and the WAL is checkpointed and truncated (it keeps
 // earlier copies of changed pages).
 export function deleteChat(id: number) {
-  db().prepare("DELETE FROM chats WHERE id = ?").run(id);
+  transaction(() => {
+    db().prepare(`${UNLINK_MESSAGES} AND chat_id = ?`).run(id);
+    db().prepare("DELETE FROM chats WHERE id = ?").run(id);
+  });
   db().exec("INSERT INTO messages_fts (messages_fts) VALUES ('optimize')");
   db().exec("PRAGMA wal_checkpoint(TRUNCATE)");
 }
@@ -360,6 +366,7 @@ export function exportChat(id: number): FileChat | null {
     engine: chat.engine,
     model: chat.model,
     settings: chat.settings,
+    ...(chat.pinned ? { pinned: true } : {}),
     created_at: chat.created_at,
     updated_at: chat.updated_at,
     leaf: place.get(getLeafId(id) ?? -1) ?? rows.length - 1,
@@ -383,7 +390,7 @@ export function exportChat(id: number): FileChat | null {
 // Adds chats read from a file (already checked, see lib/chat-import.ts), all or none. A chat keeps its engine and model if
 // the engine is one of `engines`, else it takes `choice`. Its messages don't count as use: they were written elsewhere.
 export function importChats(chats: FileChat[], { engines, choice }: { engines: Set<string>; choice: (chat: FileChat) => ModelChoice }) {
-  const addChat = db().prepare("INSERT INTO chats (title, engine, model, settings, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)");
+  const addChat = db().prepare("INSERT INTO chats (title, engine, model, settings, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
   const addRow = db().prepare(
     `INSERT INTO messages (chat_id, parent_id, role, content, engine, model, stats, thinking, summary, created_at, copied)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${IMPORTED})`,
@@ -394,7 +401,7 @@ export function importChats(chats: FileChat[], { engines, choice }: { engines: S
     for (const chat of chats) {
       const goesOn = chat.engine && chat.model && engines.has(chat.engine) ? { engine: chat.engine, model: chat.model } : choice(chat);
       const id = Number(
-        addChat.run(chat.title, goesOn.engine, goesOn.model, JSON.stringify(chat.settings ?? {}), chat.created_at, chat.updated_at).lastInsertRowid,
+        addChat.run(chat.title, goesOn.engine, goesOn.model, JSON.stringify(chat.settings ?? {}), chat.pinned ? 1 : 0, chat.created_at, chat.updated_at).lastInsertRowid,
       );
       const ids: number[] = [];
       for (const m of chat.messages) {

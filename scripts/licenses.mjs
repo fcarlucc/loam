@@ -196,6 +196,7 @@ export function distributed({ root = ROOT, out }) {
   }
   const tailwind = join(root, "node_modules", "tailwindcss");
   add({ name: "tailwindcss", version: json(join(tailwind, "package.json")).version, dir: tailwind, declared: "MIT" });
+  add({ name: "Adobe CMap resources", version: "", text: readFileSync(join(root, "public", "cmaps", "LICENSE"), "utf8").trim(), declared: "BSD-3-Clause" });
   add({ name: "Geist and Geist Mono (fonts)", version: "", text: readFileSync(join(TEXTS, "geist.txt"), "utf8").trim(), declared: "OFL-1.1" });
   return [...list.values()];
 }

@@ -11,12 +11,26 @@
 
 export type Artifact = { kind: "html" | "svg"; code: string };
 
+// Past what may come before a drawing: spaces, the XML declaration, comments, a doctype. Step by step, since a single
+// expression for all of it takes forever on a long list of comments with no drawing after.
+function startsWithSvg(code: string) {
+  let at = 0;
+  for (;;) {
+    while (/\s/.test(code.charAt(at))) at++;
+    const comment = code.startsWith("<!--", at);
+    if (!comment && !/^<(?:\?xml|!doctype svg)/i.test(code.slice(at, at + 13))) return /^<svg[\s>]/i.test(code.slice(at, at + 5));
+    const end = comment ? code.indexOf("-->", at + 4) : code.indexOf(">", at);
+    if (end < 0) return false;
+    at = end + (comment ? 3 : 1);
+  }
+}
+
 // The page or drawing in a code block, or null if it is something else.
 export function artifactOf(language: string, code: string): Artifact | null {
   const lang = language.toLowerCase();
   if (!code.trim()) return null;
   if (lang === "html" || lang === "htm") return { kind: "html", code };
-  if ((lang === "svg" || lang === "xml" || lang === "") && /^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*|<!doctype svg[^>]*>\s*)*<svg[\s>]/i.test(code)) return { kind: "svg", code };
+  if ((lang === "svg" || lang === "xml" || lang === "") && startsWithSvg(code)) return { kind: "svg", code };
   return null;
 }
 
@@ -42,21 +56,39 @@ export function artifactPolicy(kind: Artifact["kind"]) {
 // could find it again (SECURITY.md says so). And localStorage throws in the frame: a page that remembers something
 // would stop there, so it gets one that lasts as long as the preview.
 const PRELUDE = `<script>for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) Object.defineProperty(window, name, { value: undefined });
+// A link has nowhere to go: followed, it would leave the frame empty. One to a place in the page scrolls there.
+addEventListener("click", (e) => {
+  const link = e.composedPath().find((el) => el.localName === "a" && el.hasAttribute("href"));
+  const href = link && link.getAttribute("href").trim();
+  if (!link || e.defaultPrevented || /^javascript:/i.test(href)) return;
+  e.preventDefault();
+  if (href[0] !== "#") return;
+  let name = href.slice(1);
+  try { name = decodeURIComponent(name); } catch {}
+  const target = name ? document.getElementById(name) || document.getElementsByName(name)[0] : document.documentElement;
+  location.hash = href; // for a page that shows its parts by address
+  if (target) target.scrollIntoView();
+});
 for (const name of ["localStorage", "sessionStorage"]) {
   const items = new Map();
   const store = { getItem: (k) => items.get(String(k)) ?? null, setItem: (k, v) => void items.set(String(k), String(v)), removeItem: (k) => void items.delete(String(k)), clear: () => items.clear(), key: (i) => [...items.keys()][i] ?? null, get length() { return items.size; } };
   Object.defineProperty(window, name, { value: store, configurable: true });
 }</script>`;
 
-// The document to show or save. The policy is written first and the model's code after it, as it is: looking for the
-// right place inside the code would let the code decide where that is. The code's own <!doctype>, <html> and <head> are
-// then read as what they are by the HTML rules (a second one is ignored, its attributes and contents are kept).
+// A policy doesn't cover the connections a page opens ahead of time (<link rel="preconnect">). Nothing a <link> points to
+// would load anyway, so in a preview they are left out, unless what they hold is in them.
+const withoutLinks = (code: string) => code.replace(/<link(?=[\s/>])(?:"[^"]*"|'[^']*'|[^'">]){0,5000}>/gi, (tag) => (/\shref\s*=\s*["']?\s*data:/i.test(tag) && !/\srel\s*=\s*["']?[^"'>]*(?:pre|&)/i.test(tag) ? tag : ""));
+
+// The document to show or save. The policy is written first and the model's code after it, as it is but for those links:
+// looking for the right place inside the code would let the code decide where that is. The code's own <!doctype>, <html>
+// and <head> are then read as what they are by the HTML rules (a second one is ignored, its attributes and contents are
+// kept).
 export function artifactDocument({ kind, code }: Artifact, { preview }: { preview: boolean }) {
   const head = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${artifactPolicy(kind)}"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="referrer" content="no-referrer">`;
   if (kind === "svg") {
-    return `${head}<style>html,body{height:100%;margin:0}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}</style>${code}`;
+    return `${head}<style>html,body{height:100%;margin:0}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}</style>${preview ? withoutLinks(code) : code}`;
   }
-  return `${head}<meta name="viewport" content="width=device-width, initial-scale=1">${preview ? PRELUDE : ""}\n${code}`;
+  return `${head}<meta name="viewport" content="width=device-width, initial-scale=1">${preview ? `${PRELUDE}\n${withoutLinks(code)}` : `\n${code}`}`;
 }
 
 // Does the page ask for something from elsewhere? It won't get it, and the user is told why parts may be missing.

@@ -63,6 +63,7 @@ export async function POST(request: Request) {
   const engine = resolveEngine(body.engine);
   if (engine instanceof Response) return engine;
   if (!acceptsModel(engine, model)) return jsonError("Invalid request", 400);
+  const restores = restoreCount(); // before anything is read: what follows waits for the engine
   const chat = chatId === null ? undefined : getChat(chatId);
   if (chatId !== null && !chat) return jsonError("Chat not found", 404);
   if (!chat && (!sending || editOf !== null)) return jsonError("Invalid request", 400);
@@ -114,7 +115,6 @@ export async function POST(request: Request) {
   const system = systemContent(settings.system, view.summary);
   const messages: ModelMessage[] = system ? [{ role: "system", content: system }, ...history] : history;
 
-  const restores = restoreCount();
   const upstream = new AbortController();
   // The client left (other chat, closed tab): stop the engine too, even while the model is still loading.
   request.signal.addEventListener("abort", () => upstream.abort());
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
     return engineFailure(e);
   }
 
-  // A backup was restored while the engine was getting ready: this chat is gone, and its id may be another's.
+  // A backup was restored while the engine was getting ready: this chat is gone.
   if (restoreCount() !== restores) {
     upstream.abort();
     return jsonError("Your chats were replaced by a backup meanwhile", 409);

@@ -46,6 +46,27 @@ describe("the box it runs in", () => {
   });
 });
 
+it("a long list of comments, with or without a drawing after, takes no time", () => {
+  const comments = "<!-- a -->\n".repeat(20_000);
+  const start = performance.now();
+  assert.equal(artifactOf("xml", `${comments}<note/>`), null);
+  assert.equal(artifactOf("xml", `<?xml version="1.0"?>${comments}<!DOCTYPE svg PUBLIC "x">${SVG}`)?.kind, "svg");
+  assert.equal(artifactOf("xml", "<!-- never closed <svg>"), null);
+  assert.ok(performance.now() - start < 1000);
+});
+
+it("a preview leaves out the links that open a connection by themselves, and a file keeps them", () => {
+  const shown = (code) => artifactDocument({ kind: "html", code }, { preview: true });
+  for (const link of ['<link rel="preconnect" href="https://outside.example">', "<LINK href=//outside.example rel=dns-prefetch>", '<link rel="pre&#99;onnect" href="https://outside.example">', '<link title=">" rel=preconnect href="https://outside.example">', '<link rel="preconnect" href="data:x" imagesrcset="https://outside.example">']) {
+    assert.ok(!shown(`<p>a</p>${link}<p>b</p>`).includes("outside.example"), link);
+    assert.ok(shown(`<p>a</p>${link}<p>b</p>`).endsWith("<p>a</p><p>b</p>"));
+    assert.ok(artifactDocument({ kind: "html", code: link }, { preview: false }).endsWith(link));
+  }
+  const inline = '<link rel="stylesheet" href="data:text/css,p{color:red}">';
+  // Only the <link> element itself.
+  for (const kept of [inline, '<link-card href="x"></link-card>', "<script>for (let i = 0; i<link.length; i++) go((a) => a)</script>"]) assert.ok(shown(kept).endsWith(kept), kept);
+});
+
 it("says when a page asks for something from elsewhere, not when it only links or names it", () => {
   for (const code of [
     '<script src="https://cdn.tailwindcss.com"></script>',

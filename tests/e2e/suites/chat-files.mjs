@@ -20,11 +20,12 @@ export function chatFilesSuite(env) {
       const { id } = await chat(env.api, { chatId: null, content: "Look at zanzibarfile", model: "seer:latest", attachments, settings: { system: "Be brief" } });
       const reply = (await env.api.json(`/api/chats/${id}`)).data.messages[1];
       await chat(env.api, { chatId: id, regenerate: reply.id, model: MODEL });
-      await env.api.json(`/api/chats/${id}`, { method: "PATCH", body: { title: "Round trip" } });
+      await env.api.json(`/api/chats/${id}`, { method: "PATCH", body: { title: "Round trip", pinned: true } });
       await env.api.post(`/api/chats/${id}/select`, { messageId: reply.id });
       const file = await exported(id);
       assert.equal(file.messages.length, 3);
       assert.equal(file.leaf, 1);
+      assert.equal(file.pinned, true);
       assert.deepEqual(file.messages.map((m) => m.parent), [null, 0, 0]);
       assert.deepEqual(file.messages[0].attachments, attachments);
 

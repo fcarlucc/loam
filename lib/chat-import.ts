@@ -77,6 +77,7 @@ export function parseChats(value: unknown): ParsedChats | { error: string } {
     chats.push({
       title,
       settings,
+      ...(chat.pinned === true ? { pinned: true } : {}),
       ...(typeof chat.model === "string" && isModelId(chat.model) ? { model: chat.model, ...(typeof chat.engine === "string" ? { engine: chat.engine } : {}) } : {}),
       created_at: chat.created_at,
       updated_at: chat.updated_at,

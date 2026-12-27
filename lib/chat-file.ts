@@ -25,6 +25,7 @@ export type FileChat = {
   engine?: string;
   model?: string;
   settings?: ChatSettings;
+  pinned?: boolean;
   created_at: number;
   updated_at: number;
   leaf: number; // the last message of the branch on screen
@@ -50,7 +51,7 @@ export const chatFileName = (title: string, extension: "md" | "json") => `${slug
 // The conversation on screen as Markdown: what was said and by whom. Other versions and reasoning stay out, and files are named.
 export function chatMarkdown(chat: FileChat) {
   const branch: FileMessage[] = [];
-  for (let at: number | null = chat.leaf; at !== null; at = chat.messages[at].parent) branch.unshift(chat.messages[at]);
+  for (let at: number | null = chat.messages.length ? chat.leaf : null; at !== null; at = chat.messages[at].parent) branch.unshift(chat.messages[at]);
   return `${[
     `# ${chat.title.replace(/\s+/g, " ")}`,
     ...branch.map((m) =>
@@ -264,7 +265,8 @@ function fromOpenWebUI(entry: Json): { chat: FileChat | null; missing: number } 
     };
   });
   const tree = arrange(nodes, text(history.currentId) || null);
-  return { chat: finish(text(chat.title) || text(entry.title), time(entry.created_at), time(entry.updated_at), tree), missing };
+  const found = finish(text(chat.title) || text(entry.title), time(entry.created_at), time(entry.updated_at), tree);
+  return { chat: found && entry.pinned === true ? { ...found, pinned: true } : found, missing };
 }
 
 // The chats in a file, or why there are none. What is Loam's own is passed on as it is: the server checks it.
@@ -278,8 +280,10 @@ export function readChatFile(contents: string): ReadChats | { error: string } {
   if (isObject(data) && data.format === FORMAT) {
     if (typeof data.version !== "number" || data.version > FORMAT_VERSION) return { error: "it was written by a newer version of Loam. Update Loam to read it" };
     const chats = Array.isArray(data.chats) ? (data.chats as FileChat[]) : [];
-    if (!chats.length) return { error: "there are no chats in it" };
-    return { chats, sources: ["Loam"], missing: 0, skipped: 0 };
+    // A chat may have nothing in it, in a database from an early version.
+    const written = chats.filter((c) => !(Array.isArray(c?.messages) && !c.messages.length));
+    if (!written.length) return { error: "there are no chats in it" };
+    return { chats: written, sources: ["Loam"], missing: 0, skipped: chats.length - written.length };
   }
   const out: ReadChats = { chats: [], sources: [], missing: 0, skipped: 0 };
   let known = false;

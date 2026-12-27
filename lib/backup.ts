@@ -87,18 +87,30 @@ export function inspectBackup(file: string): BackupSummary {
   }
 }
 
-// Replaces everything in the database with what is in `file`, which inspectBackup has accepted.
+// Deleting a message deletes what follows it, one inside the other, and SQLite stops at a thousand: a longer chat could
+// never be deleted. Apart from one another, they go with their chat.
+export const UNLINK_MESSAGES = "UPDATE main.messages SET parent_id = NULL WHERE parent_id IS NOT NULL";
+
+// The columns that say which chat, message or file something is.
+const IDS: Record<string, string[]> = { chats: ["id", "branch_of", "leaf_id"], messages: ["id", "chat_id", "parent_id"], attachments: ["id", "message_id"] };
+
+// Replaces everything in the database with what is in `file`, which inspectBackup has accepted. Chats, messages and files
+// get numbers never used here before: a page still open on what was replaced finds nothing, instead of another chat that
+// happens to have the same number.
 export function restoreBackup(conn: DatabaseSync, file: string) {
   conn.prepare("ATTACH DATABASE ? AS incoming").run(file);
   try {
     conn.exec("BEGIN IMMEDIATE");
     try {
       conn.exec("PRAGMA defer_foreign_keys = ON"); // chats refer to one another
+      const { last } = conn.prepare("SELECT coalesce(max(seq), 0) AS last FROM main.sqlite_sequence WHERE name IN ('chats', 'messages', 'attachments')").get() as { last: number };
+      conn.exec(UNLINK_MESSAGES);
       for (const table of [...TABLES].reverse()) conn.exec(`DELETE FROM main.${table}`);
       for (const table of TABLES) {
         // By name: the columns of a database that has been through the versions may be in another order.
-        const columns = (conn.prepare(`PRAGMA main.table_info(${table})`).all() as { name: string }[]).map((c) => c.name).join(", ");
-        conn.exec(`INSERT INTO main.${table} (${columns}) SELECT ${columns} FROM incoming.${table} ORDER BY rowid`);
+        const columns = (conn.prepare(`PRAGMA main.table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+        const values = columns.map((c) => (IDS[table]?.includes(c) ? `${c} + ${last}` : c));
+        conn.exec(`INSERT INTO main.${table} (${columns.join(", ")}) SELECT ${values.join(", ")} FROM incoming.${table} ORDER BY rowid`);
       }
       // The rules for an engine are those of the Engines panel; one on another machine still needs ALLOW_REMOTE_ENGINES.
       const engines = conn.prepare("SELECT id, name, kind, base_url FROM main.engines").all() as Record<"id" | "name" | "kind" | "base_url", string>[];

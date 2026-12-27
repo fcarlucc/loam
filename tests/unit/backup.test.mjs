@@ -16,6 +16,12 @@ const file = () => join(dir, `f${n++}.db`);
 const rows = (db, sql) => db.prepare(sql).all().map((r) => ({ ...r }));
 const contents = (db) => Object.fromEntries(TABLES.map((t) => [t, rows(db, `SELECT * FROM ${t} ORDER BY rowid`)]));
 
+// What a restore makes of a backup's rows: the same, with every number moved past those used before.
+const moved = (tables, by) => {
+  const shift = (keys) => (row) => ({ ...row, ...Object.fromEntries(keys.map((k) => [k, row[k] === null ? null : row[k] + by])) });
+  return { ...tables, chats: tables.chats.map(shift(["id", "branch_of", "leaf_id"])), messages: tables.messages.map(shift(["id", "chat_id", "parent_id"])), attachments: tables.attachments.map(shift(["id", "message_id"])) };
+};
+
 function database(fill = "") {
   const path = file();
   const db = new DatabaseSync(path);
@@ -67,16 +73,30 @@ describe("a backup", () => {
     const summary = inspectBackup(backup);
     assert.deepEqual(summary, { chats: 2, messages: 3, attachments: 1, latest: 50, remoteEngines: 0 });
     restoreBackup(target.db, backup);
-    assert.deepEqual(contents(target.db), contents(db));
+    assert.deepEqual(contents(target.db), moved(contents(db), 7)); // 7: the last message there was
     const found = (word) => rows(target.db, `SELECT rowid FROM messages_fts WHERE messages_fts MATCH '${word}'`).map((r) => r.rowid);
-    assert.deepEqual(found("zebrafish"), [7]);
+    assert.deepEqual(found("zebrafish"), [14]);
     assert.deepEqual(found("aardvarks"), []);
     assert.deepEqual(rows(target.db, "PRAGMA foreign_key_check"), []);
     // The connection is as it was: another change works, and cascades.
-    target.db.exec("DELETE FROM chats WHERE id = 3");
+    assert.equal(target.db.prepare("DELETE FROM chats WHERE id = 3").run().changes, 0, "a number from before is nobody's");
+    target.db.exec("DELETE FROM chats WHERE id = 10");
     assert.equal(rows(target.db, "SELECT * FROM messages").length, 0);
     target.db.close();
     assert.ok(!readFileSync(target.path).includes("aardvark"), "deleted means deleted");
+    db.close();
+  });
+
+  it("can hold, and replace, a chat longer than SQLite follows", () => {
+    const LONG = `INSERT INTO chats (id, title, model, created_at, updated_at) VALUES (1, 'Long', 'm', 1, 1);
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
+      INSERT INTO messages (id, chat_id, parent_id, role, content, created_at) SELECT i, 1, nullif(i - 1, 0), 'user', 'x', 1 FROM n;`;
+    const { db } = database(LONG);
+    const backup = file();
+    writeBackup(db, backup);
+    assert.equal(inspectBackup(backup).messages, 5000);
+    restoreBackup(db, backup);
+    assert.deepEqual(rows(db, "SELECT count(*) AS n, count(parent_id) AS linked, min(id) AS first FROM messages"), [{ n: 5000, linked: 4999, first: 5001 }]);
     db.close();
   });
 
@@ -89,7 +109,7 @@ describe("a backup", () => {
     assert.equal(inspectBackup(old).chats, 1);
     const target = database(OTHER);
     restoreBackup(target.db, old);
-    assert.deepEqual(rows(target.db, "SELECT id, title, engine FROM chats"), [{ id: 1, title: "Old", engine: "ollama" }]);
+    assert.deepEqual(rows(target.db, "SELECT id, title, engine FROM chats"), [{ id: 8, title: "Old", engine: "ollama" }]);
     target.db.close();
   });
 

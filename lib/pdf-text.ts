@@ -4,10 +4,25 @@ import { MAX_TEXT_CHARS } from "./attachments";
 export type PdfText = { text: string; pages: number; empty: number } | { error: "password" | "no-text" | "too-long" | "broken" };
 
 // `empty` counts the pages with no text in them: scans, pictures, or just blank.
-export async function pdfText(data: Uint8Array): Promise<PdfText> {
+// `readMap` reads one of the tables of characters (public/cmaps) that Chinese, Japanese and Korean PDFs may refer to.
+export async function pdfText(data: Uint8Array, readMap: (name: string) => Promise<Uint8Array>): Promise<PdfText> {
   const { getDocument, VerbosityLevel } = await import("unpdf/pdfjs");
+  let unread = false;
   const task = getDocument({
     data,
+    cMapUrl: "cmaps/",
+    useWorkerFetch: false,
+    BinaryDataFactory: class {
+      async fetch({ kind, filename }: { kind: string; filename: string }) {
+        if (kind !== "cMapUrl") throw new Error("Only what the text needs");
+        try {
+          return await readMap(filename);
+        } catch (e) {
+          unread = true; // PDF.js would go on without that text, and say nothing
+          throw e;
+        }
+      }
+    },
     // Only the text is wanted: no fonts to draw with, nothing to fetch.
     disableFontFace: true,
     useSystemFonts: false,
@@ -28,6 +43,7 @@ export async function pdfText(data: Uint8Array): Promise<PdfText> {
       length += text.length + 2;
       if (length > MAX_TEXT_CHARS + 2) return { error: "too-long" };
     }
+    if (unread) return { error: "broken" };
     const written = pages.filter(Boolean);
     if (!written.length) return { error: "no-text" };
     return { text: written.join("\n\n"), pages: pages.length, empty: pages.length - written.length };

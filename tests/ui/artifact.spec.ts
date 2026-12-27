@@ -101,7 +101,7 @@ test("nothing in the preview reaches the app, its storage or the internet", asyn
     page,
     block(
       "html",
-      `<img src="https://outside.example/img.png"><link rel="stylesheet" href="https://outside.example/a.css"><script src="https://outside.example/a.js"></script>
+      `<img src="https://outside.example/img.png"><link rel="preconnect" href="https://outside.example"><link rel="stylesheet" href="https://outside.example/a.css"><script src="https://outside.example/a.js"></script>
 <iframe src="https://outside.example/frame"></iframe><iframe src="/"></iframe><img src="/api/chats"><style>@import url(https://outside.example/b.css); body{background:url(https://outside.example/c.png)}</style>
 <form action="/api/chat/stop" method="post"><button>Send</button></form><form action="https://outside.example/form"><button>Send out</button></form><pre></pre>
 <script>
@@ -158,6 +158,18 @@ for (const [how, code] of [
     expect(answered).toEqual([]);
   });
 }
+
+test("a link inside the page scrolls to its place, and one to elsewhere leaves the page as it is", async ({ page }) => {
+  await openApp(page);
+  await reply(page, block("html", `<style>#end:target{color:rgb(255, 0, 0)}</style><a href="#end">Down</a> <a href="https://outside.example/">Away</a><div style="height:5000px"></div><h2 id="end">The end</h2>`));
+  await lastReply(page).getByRole("button", { name: "Preview", exact: true }).click();
+  const end = frame(page).getByRole("heading", { name: "The end" });
+  await expect(end).not.toBeInViewport();
+  await frame(page).getByRole("link", { name: "Away" }).click();
+  await frame(page).getByRole("link", { name: "Down" }).click();
+  await expect(end).toBeInViewport();
+  await expect(end).toHaveCSS("color", "rgb(255, 0, 0)");
+});
 
 test("a drawing is shown without its scripts, and saved with its shapes only", async ({ page }) => {
   await openApp(page);

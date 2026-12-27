@@ -24,6 +24,13 @@ describe("Loam's own file", () => {
     const back = readChatFile(chatFileParts([JSON.stringify(chat), JSON.stringify(chat)]).join(""));
     assert.deepEqual(back, { chats: [chat, chat], sources: ["Loam"], missing: 0, skipped: 0 });
   });
+  it("a chat with nothing in it is left out, and can still be exported", () => {
+    const empty = { ...chat, messages: [], leaf: -1 };
+    assert.equal(chatMarkdown(empty), "# Two versions here\n");
+    const back = readChatFile(chatFileParts([JSON.stringify(empty), JSON.stringify(chat)]).join(""));
+    assert.deepEqual(back, { chats: [chat], sources: ["Loam"], missing: 0, skipped: 1 });
+    assert.match(readChatFile(chatFileParts([JSON.stringify(empty)]).join("")).error, /no chats/);
+  });
   it("is refused if a newer version wrote it", () => {
     assert.match(read({ format: "loam-chats", version: 2, chats: [chat] }).error, /newer version/);
   });

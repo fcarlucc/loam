@@ -678,10 +678,10 @@ export function Chat({
     sendDraft(true);
   });
   useEffect(() => {
-    if (compacting || !sendAfterCompact.current) return;
+    if (compacting || reading || !sendAfterCompact.current) return; // a file still being read goes with it
     sendAfterCompact.current = false;
     sendHeldMessage();
-  }, [compacting]);
+  }, [compacting, reading]);
 
   // Has the model name the chat (see /api/chats/[id]/title). Failing quietly is fine: the placeholder title stays.
   async function nameChat(id: number) {
