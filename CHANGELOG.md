@@ -6,6 +6,11 @@ things work.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ctrl+C pressed twice** no longer interrupts the stopping of Ollama, or the unloading of its models. Loam also says
+  that it is stopping Ollama, which can take a few seconds.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
