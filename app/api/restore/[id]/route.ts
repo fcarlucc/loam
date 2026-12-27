@@ -35,9 +35,14 @@ export async function POST(request: Request, ctx: RouteContext<"/api/restore/[id
   if (action === "restore" && upload.checked) {
     // A reply being written belongs to a chat that is about to be replaced.
     if (generations.size) return jsonError("A reply is still being written: wait for it to finish, or stop it, then try again", 409);
-    const copy = restoreFrom(upload.file);
-    dropUpload();
-    return Response.json({ copy });
+    try {
+      const copy = restoreFrom(upload.file);
+      dropUpload();
+      return Response.json({ copy });
+    } catch (e) {
+      console.error(e);
+      return jsonError(e instanceof BackupError ? e.message : `The restore failed (${e instanceof Error ? e.message : String(e)}). Nothing was changed`, 500);
+    }
   }
   return jsonError("Invalid request", 400);
 }

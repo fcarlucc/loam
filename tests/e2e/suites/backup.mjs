@@ -110,8 +110,9 @@ export function backupSuite(env) {
       const db = new DatabaseSync(join(env.app.dataDir, "loam.db"));
       db.exec("CREATE TRIGGER refuse BEFORE INSERT ON chats BEGIN SELECT RAISE(ABORT, 'refused'); END");
       try {
-        const res = await act(id, "restore").catch(() => ({ status: 500 })); // some servers answer, some just fail
+        const res = await act(id, "restore");
         assert.equal(res.status, 500);
+        assert.match(res.data.error, /^The restore failed \(refused\)\. A copy of your chats from before it is in .*before-restore-.*\.db$/);
       } finally {
         db.exec("DROP TRIGGER refuse");
         db.close();

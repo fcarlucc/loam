@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { BenchmarkDetails } from "./benchmark-types";
 import type { ArenaVote } from "./arena";
 import type { FileChat } from "./chat-file";
-import { restoreBackup, UNLINK_MESSAGES, writeBackup } from "./backup";
+import { BackupError, restoreBackup, UNLINK_MESSAGES, writeBackup } from "./backup";
 import { openDatabase } from "./data-dir";
 import { migrate } from "./migrations";
 import { isKeepAlive, KEEP_ALIVE_DEFAULT, parseSettings } from "./settings";
@@ -61,6 +61,8 @@ export function restoreFrom(file: string) {
   writeBackup(db(), copy);
   try {
     restoreBackup(db(), file);
+  } catch (e) {
+    throw new BackupError(`The restore failed (${e instanceof Error ? e.message : String(e)}). A copy of your chats from before it is in ${copy}`, { cause: e });
   } finally {
     g.__restores = restoreCount() + 1; // even if it fails: it may have been after the chats were replaced
   }

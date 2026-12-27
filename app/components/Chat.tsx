@@ -355,9 +355,19 @@ export function Chat({
   async function addFiles(files: File[]) {
     if (!files.length) return;
     setReading((n) => n + 1);
-    const { accepted, refused } = await readFiles(files, { canSee, room: MAX_ATTACHMENTS - pending.length }).finally(() => setReading((n) => n - 1));
-    setPending((p) => [...p, ...accepted].slice(0, MAX_ATTACHMENTS));
-    setFileError(refused.length ? refused.join(" · ") : null);
+    setFileError(null);
+    try {
+      const { accepted, refused } = await readFiles(files, { canSee, room: MAX_ATTACHMENTS - pending.length });
+      setPending((p) => [...p, ...accepted].slice(0, MAX_ATTACHMENTS));
+      if (refused.length) {
+        setFileError(refused.join(" · "));
+        // A message held for compacting was to go with these files: it stays in the box, for the user to decide.
+        sendAfterCompact.current = false;
+        setHolding(false);
+      }
+    } finally {
+      setReading((n) => n - 1); // together with the above: a held message goes when this reaches zero
+    }
   }
 
   // A temporary chat goes whole with every message: past its limits, the server would refuse the next one.
