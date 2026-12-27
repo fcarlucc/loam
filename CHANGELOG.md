@@ -6,6 +6,11 @@ things work.
 
 ## [Unreleased]
 
+### Added
+
+- **Attach PDFs**: their text is taken out on your computer and goes to the model like a text file's. A scan has no text
+  to take, and Loam says so, as it does for the pages without any and for files with a password.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

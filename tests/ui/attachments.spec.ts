@@ -32,6 +32,37 @@ test("a text file is attached, shown in the composer and sent with the message",
   expect(sent?.body.messages?.at(-1)?.content).toContain("Remember the milk.");
 });
 
+test("a PDF is read in the page, and its text goes to the model", async ({ page, ollama }) => {
+  const { pdf } = await import("../unit/helpers/pdf.mjs");
+  await openApp(page);
+  const text = unique("report");
+  await attach(page, { name: "report.pdf", mimeType: "application/pdf", buffer: pdf([`Results of ${text}`, null]) });
+  await expect(page.getByRole("button", { name: "Remove report.pdf" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "report.pdf: 1 of its 2 pages has no text" })).toBeVisible();
+  await send(page, say(text));
+  await expect(lastReply(page)).toContainText(text);
+  await expect(sendButton(page)).toBeVisible();
+  const link = userMessages(page).last().getByRole("link", { name: /report\.pdf/ });
+  const saved = await page.request.get((await link.getAttribute("href"))!);
+  expect(saved.headers()["content-type"]).toContain("text/plain");
+  expect(await saved.text()).toBe(`Results of ${text}`);
+  expect(ollama.chats().some((r) => r.body.messages?.at(-1)?.content.includes(`--- Attached file: report.pdf ---\nResults of ${text}`))).toBe(true);
+});
+
+test("a PDF with nothing to read is refused with the reason", async ({ page }) => {
+  const { pdf } = await import("../unit/helpers/pdf.mjs");
+  await openApp(page);
+  for (const [name, buffer, reason] of [
+    ["scan.pdf", pdf([null]), "there is no text in it"],
+    ["secret.pdf", pdf(["Secret"], { encrypted: true }), "it is protected by a password"],
+    ["broken.pdf", Buffer.from("not a PDF"), "couldn't read this PDF"],
+  ] as const) {
+    await attach(page, { name, mimeType: "application/pdf", buffer });
+    await expect(page.getByRole("alert").filter({ hasText: `${name}: ${reason}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Remove ${name}` })).toHaveCount(0);
+  }
+});
+
 test("an attached file can be removed before sending", async ({ page }) => {
   await openApp(page);
   await attach(page, { name: "draft.md", mimeType: "text/markdown", buffer: Buffer.from("# Draft\n") });
@@ -61,7 +92,7 @@ test("an image is attached for a model that can see, and shown in the sent messa
 
 test("an image is refused for a model that can't see", async ({ page }) => {
   await openApp(page);
-  await expect(attachButton(page)).toHaveAttribute("title", "Attach text files (this model can't see images)");
+  await expect(attachButton(page)).toHaveAttribute("title", "Attach text files or PDFs (this model can't see images)");
   await attach(page, { name: "dot.png", mimeType: "image/png", buffer: png(16, 16) });
   const refusal = page.getByRole("alert").filter({ hasText: "dot.png: this model can't see images" });
   await expect(refusal).toBeVisible();
