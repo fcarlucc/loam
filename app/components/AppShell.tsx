@@ -471,6 +471,7 @@ export function AppShell() {
       onOpenFiles={() => {
         setMobileOpen(false);
         setFilesOpen(true);
+      }}
       onOpenBackup={() => {
         setMobileOpen(false);
         setBackupOpen(true);

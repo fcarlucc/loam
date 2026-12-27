@@ -78,7 +78,6 @@ function parseJson(text: unknown): unknown {
 const COPIED = 1;
 const IMPORTED = 2;
 
-type ChatRow = Omit<ChatSummary, "settings"> & { settings: string | null };
 type ChatRow = Omit<ChatSummary, "settings" | "pinned"> & { settings: string | null; pinned: number };
 type MessageRow = {
   id: number;

@@ -2,9 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ChatSummary, EngineModels } from "@/lib/types";
-import { ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PlugIcon, PlusIcon, TransferIcon, TrashIcon } from "./icons";
-import { ArchiveIcon, ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PlugIcon, PlusIcon, TrashIcon } from "./icons";
-import { ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PinIcon, PlugIcon, PlusIcon, TrashIcon } from "./icons";
+import { ArchiveIcon, ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PinIcon, PlugIcon, PlusIcon, TransferIcon, TrashIcon } from "./icons";
 import { EngineStatus } from "./EngineStatus";
 import type { useOllamaStatus } from "./OllamaStatus";
 import { NotifyToggle } from "./NotifyToggle";
@@ -306,6 +304,8 @@ export function Sidebar({
           className="flex w-9 shrink-0 items-center justify-center rounded-lg border border-border surface-glossy text-muted transition-colors hover:text-fg"
         >
           <TransferIcon width={16} height={16} />
+        </button>
+        <button
           onClick={onOpenBackup}
           aria-label="Back up and restore"
           title="Back up and restore"

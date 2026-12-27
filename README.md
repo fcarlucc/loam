@@ -249,7 +249,7 @@ yet in a release: the [changelog](CHANGELOG.md) lists it under "Unreleased".
 | [v0.2 · Easy to adopt](https://github.com/fcarlucc/loam/milestone/1) | Linux next to macOS; any Ollama install; data in the system's folder for app data; one-command install; a first run that leads to the first conversation |
 | [v0.3 · Discover, compare, benchmark](https://github.com/fcarlucc/loam/milestone/2) | Model discovery for your hardware; a blind arena to vote between two hidden models; benchmarks that can be repeated and shared |
 | [v0.4 · Desktop, Windows and distribution](https://github.com/fcarlucc/loam/milestone/3) | A desktop app with a global shortcut; Windows; a download for each system |
-| [Later](https://github.com/fcarlucc/loam/milestone/4) | MCP tools with an approval step; projects; chat with your documents; artifacts; prompt library; export and import; local voice input |
+| [Later](https://github.com/fcarlucc/loam/milestone/4) | MCP tools with an approval step; projects; chat with your documents; more kinds of artifacts; prompt library; local voice input |
 
 Progress is tracked in the [issues](https://github.com/fcarlucc/loam/issues). Windows may move earlier if people
 ask for it.

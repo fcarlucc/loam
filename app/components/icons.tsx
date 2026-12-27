@@ -18,11 +18,14 @@ export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
 );
 export const PlayIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M7 4l13 8-13 8z" /></svg>
+);
 export const TransferIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4" /></svg>
+);
 // A box things are put away in.
 export const ArchiveIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" /></svg>
+);
 export const PinIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M9 3h6M10 3v6l-3 4v2h10v-2l-3-4V3M12 15v6" /></svg>
 );
