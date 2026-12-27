@@ -1,4 +1,4 @@
-import { getChat, getKeepAlive, getPath, updateChat } from "@/lib/db";
+import { getChat, getKeepAlive, getPath, restoreCount, updateChat } from "@/lib/db";
 import { engineFailure, resolveEngine } from "@/lib/engines";
 import { jsonError } from "@/lib/http";
 import { cleanTitle, isPlaceholderTitle, titlePrompt } from "@/lib/title";
@@ -11,6 +11,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/chats/[id]/tit
   const id = Number((await ctx.params).id);
   const chat = Number.isSafeInteger(id) ? getChat(id) : undefined;
   if (!chat) return jsonError("Chat not found", 404);
+  const restores = restoreCount();
   const branch = getPath(chat.id);
   const question = branch.find((m) => m.role === "user");
   if (!question) return jsonError("Nothing to title", 400);
@@ -43,7 +44,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/chats/[id]/tit
 
   // Meanwhile the user may have renamed the chat (their title wins) or deleted it.
   const current = getChat(chat.id);
-  if (!current) return jsonError("Chat not found", 404);
+  if (!current || restoreCount() !== restores) return jsonError("Chat not found", 404);
   if (!title || current.title !== chat.title) return Response.json({ chat: current, named: false });
   updateChat(chat.id, { title });
   return Response.json({ chat: getChat(chat.id), named: true });

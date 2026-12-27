@@ -23,6 +23,10 @@ things work.
 - **Export and import chats**: a chat as Markdown to read or share, one or all of them as JSON with every version and
   file, and back in. Exports from Open WebUI, ChatGPT and Claude can be imported too. Everything is read on your
   computer, and imported replies don't count in the usage figures.
+### Added
+
+- **Back up and restore**: every chat, its files and the settings in one file, saved while you go on using Loam. A backup
+  is checked, and shows what it holds, before it replaces anything, and what it replaces is kept.
 
 ## [0.2.0] - 2026-12-25
 

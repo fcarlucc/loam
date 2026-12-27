@@ -131,6 +131,7 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 - Chat list grouped by date, with full-text search across every message
 - Deleting a chat wipes its text from the database files, not just from the list
 - Export a chat to Markdown, or all of them to JSON; import them back, or your history from Open WebUI, ChatGPT or Claude
+- Back up everything to one file, and restore it: you see what a backup holds before anything is replaced
 - Temporary chats: never saved, never listed or searchable, gone once you leave them
 
 **Models**
@@ -219,7 +220,9 @@ Chats and settings live in one folder, outside the project:
 | macOS | `~/Library/Application Support/Loam` |
 | Linux | `~/.local/share/loam` (or `$XDG_DATA_HOME/loam`) |
 
-To back them up, copy the whole folder while the app is stopped: SQLite keeps recent changes in `loam.db-wal` next to
+To back them up, use **Back up and restore** (the box at the bottom of the sidebar), also while you are chatting. Before
+a restore, Loam saves what was there in `backups/` inside this folder. By hand, copy the whole folder while the app is
+stopped: SQLite keeps recent changes in `loam.db-wal` next to
 the database, so the `.db` file alone may be incomplete.
 
 Earlier versions kept them in the project's `data/` folder. The first start of this version moves the database to

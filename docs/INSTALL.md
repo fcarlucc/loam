@@ -83,7 +83,8 @@ Chats, attachments and settings are in one folder, which Loam creates for your u
 
 ### Back up
 
-**Stop Loam first** (Ctrl+C in its terminal), then copy the whole folder, not only `loam.db`:
+From the app: **Back up and restore**, the box at the bottom of the sidebar, saves everything to one file and restores it.
+By hand: **stop Loam first** (Ctrl+C in its terminal), then copy the whole folder, not only `loam.db`:
 
 ```bash
 # macOS

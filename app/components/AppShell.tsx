@@ -7,6 +7,7 @@ import { isMac, keysOf, matches, SHORTCUTS, type ShortcutId } from "@/lib/shortc
 import { getPref, setPref, type ThemePref } from "@/lib/theme";
 import type { CatalogModel } from "@/lib/catalog";
 import type { ChatSettings, ChatSummary, EngineModels, ModelChoice, ModelInfo } from "@/lib/types";
+import { BackupDialog } from "./BackupDialog";
 import { Chat, type ChatHandle } from "./Chat";
 import { ChatFilesDialog } from "./ChatFilesDialog";
 import { type Command, CommandPalette, type PaletteMode, ShortcutsDialog } from "./CommandPalette";
@@ -76,6 +77,7 @@ function paletteItems({
     ...(canManageModels ? [{ id: "models", group: "Go to", label: "Models & memory", keywords: "download delete unload" }] : []),
     { id: "engines", group: "Go to", label: "Engines", keywords: "ollama lm studio llama.cpp mlx server" },
     { id: "files", group: "Go to", label: "Import and export chats", keywords: "save download markdown json chatgpt claude open webui move history" },
+    { id: "backup", group: "Go to", label: "Back up and restore", keywords: "save copy export data" },
     { id: "theme:light", group: "Theme", label: "Light theme", current: theme === "light" },
     { id: "theme:dark", group: "Theme", label: "Dark theme", current: theme === "dark" },
     { id: "theme:system", group: "Theme", label: "Match system theme", current: theme === "system" },
@@ -122,6 +124,7 @@ export function AppShell() {
   const [modelsOpen, setModelsOpen] = useState(false);
   const [enginesOpen, setEnginesOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   // What the main area shows besides a chat.
   const [screen, setScreen] = useState<"chat" | "discover" | "compare" | "dashboard">("chat");
   // The dashboard's tab is kept here, so that it is found as it was left, and a command can open one directly.
@@ -398,6 +401,7 @@ export function AppShell() {
       models: () => setModelsOpen(true),
       engines: () => setEnginesOpen(true),
       files: () => setFilesOpen(true),
+      backup: () => setBackupOpen(true),
       help: () => setShortcutsOpen(true),
     };
     actions[id]?.();
@@ -452,6 +456,9 @@ export function AppShell() {
       onOpenFiles={() => {
         setMobileOpen(false);
         setFilesOpen(true);
+      onOpenBackup={() => {
+        setMobileOpen(false);
+        setBackupOpen(true);
       }}
     />
   );
@@ -569,6 +576,7 @@ export function AppShell() {
           onClose={() => setFilesOpen(false)}
         />
       )}
+      {backupOpen && <BackupDialog chatCount={chats.length} onClose={() => setBackupOpen(false)} />}
       {palette && (
         <CommandPalette {...paletteContent!} initialMode={palette.mode} onRun={runCommand} onClose={() => setPalette(null)} />
       )}

@@ -9,6 +9,7 @@ import { startFakeOllama } from "./helpers/fake-ollama.mjs";
 import { startFakeOpenAI } from "./helpers/fake-openai.mjs";
 import { apiClient } from "./helpers/http.mjs";
 import { attachmentsSuite } from "./suites/attachments.mjs";
+import { backupSuite } from "./suites/backup.mjs";
 import { chatSuite } from "./suites/chat.mjs";
 import { chatFilesSuite } from "./suites/chat-files.mjs";
 import { chatsSuite } from "./suites/chats.mjs";
@@ -55,3 +56,4 @@ ollamaSuite(env);
 enginesSuite(env);
 engineChatSuite(env, OLLAMA_TARGET);
 engineChatSuite(env, OPENAI_TARGET);
+backupSuite(env); // last: a restore replaces every chat
