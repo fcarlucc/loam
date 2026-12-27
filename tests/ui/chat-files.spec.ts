@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
-import { chatInSidebar, clickHidden, lastReply, openApp, replies, seedChat, unique, userMessages } from "./helpers";
+import { chatInSidebar, clickHidden, lastReply, openApp, replies, startChat, unique, userMessages } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Import and export chats" });
 const openDialog = (page: Page) => page.getByRole("button", { name: "Import and export chats" }).click();
@@ -17,15 +17,13 @@ const choose = (page: Page, name: string, contents: unknown) =>
     .getByLabel("Files to import")
     .setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(typeof contents === "string" ? contents : JSON.stringify(contents)) });
 
-test("a chat is exported to read and to import again, and comes back after it was deleted", async ({ page, api }) => {
+test("a chat is exported to read and to import again, and comes back after it was deleted", async ({ page }) => {
   const title = unique("travels");
-  await seedChat(api, [title]);
   await openApp(page);
   await openDialog(page);
   await expect(dialog(page).getByRole("button", { name: /^This chat/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await chatInSidebar(page, title).click();
-  await expect(lastReply(page)).toContainText(title);
+  await startChat(page, title);
 
   await openDialog(page);
   const markdown = await download(page, "This chat, Markdown");
