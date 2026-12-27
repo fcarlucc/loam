@@ -93,8 +93,8 @@ export function artifactDocument({ kind, code }: Artifact, { preview }: { previe
 
 // Does the page ask for something from elsewhere? It won't get it, and the user is told why parts may be missing.
 const ELSEWHERE = [
-  /<(?:script|img|iframe|source|video|audio|embed|image|use)\b[^>]*\s(?:src|href|xlink:href)\s*=\s*["']?\s*(?:https?:)?\/\//i,
-  /<link\b[^>]*\shref\s*=\s*["']?\s*(?:https?:)?\/\//i,
+  /<(?:script|img|iframe|source|video|audio|embed|image|use)\b[^<>]*\s(?:src|href|xlink:href)\s*=\s*["']?\s*(?:https?:)?\/\//i,
+  /<link\b[^<>]*\shref\s*=\s*["']?\s*(?:https?:)?\/\//i,
   /@import\s+(?:url\(\s*)?["']?\s*(?:https?:)?\/\//i,
   /url\(\s*["']?\s*(?:https?:)?\/\//i,
   /\b(?:from|import)\s*\(?\s*["'`]https?:\/\//i,

@@ -52,6 +52,7 @@ it("a long list of comments, with or without a drawing after, takes no time", ()
   assert.equal(artifactOf("xml", `${comments}<note/>`), null);
   assert.equal(artifactOf("xml", `<?xml version="1.0"?>${comments}<!DOCTYPE svg PUBLIC "x">${SVG}`)?.kind, "svg");
   assert.equal(artifactOf("xml", "<!-- never closed <svg>"), null);
+  assert.equal(asksElsewhere("<img ".repeat(30_000)), false);
   assert.ok(performance.now() - start < 1000);
 });
 
