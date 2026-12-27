@@ -1,6 +1,7 @@
 "use client";
 
-import { type Dispatch, Fragment, type Ref, type SetStateAction, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import { type Dispatch, Fragment, type Ref, type SetStateAction, useCallback, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import type { Artifact } from "@/lib/artifact";
 import { MAX_ATTACHMENTS, MAX_TOTAL_BYTES } from "@/lib/attachments";
 import { compactionRange } from "@/lib/compact";
 import { formatTokens } from "@/lib/format";
@@ -10,6 +11,7 @@ import { keysOf } from "@/lib/shortcuts";
 import { hasCustomSettings } from "@/lib/settings";
 import { MAX_TEMPORARY_MESSAGES, TEMPORARY_FILES_TOO_BIG, TEMPORARY_TOO_LONG } from "@/lib/temporary";
 import type { ChatEvent, ChatMessage, ChatSettings as Settings, ChatSummary, EngineModels, ModelChoice, ModelInfo, NewAttachment, Versions } from "@/lib/types";
+import { ArtifactPanel, ArtifactPreview } from "./ArtifactPanel";
 import { acceptFor, AttachmentChips, blobOf, metaOf, readFiles, sizeOf, textTokens } from "./Attachments";
 import { CopyButton } from "./CopyButton";
 import {
@@ -259,7 +261,26 @@ export function Chat({
     focusSettingsOnOpen.current = false;
   }, [settingsOpen]);
 
+  // A page or drawing of a reply, running next to the chat. It is kept here and not in its code block, which is drawn
+  // again when the reply is saved. It takes the place of the settings, and they take its place.
+  const [artifact, setArtifact] = useState<Artifact | null>(null);
+  const artifactOpener = useRef<HTMLElement | null>(null);
+  const openArtifact = useCallback((next: Artifact) => {
+    artifactOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setArtifact(next);
+  }, []);
+  const hideSettings = useEffectEvent(() => onSettingsOpenChange(false));
+  useEffect(() => {
+    if (artifact) hideSettings();
+  }, [artifact]);
+  function closeArtifact() {
+    setArtifact(null);
+    if (artifactOpener.current?.isConnected) artifactOpener.current.focus();
+    else textareaRef.current?.focus();
+  }
+
   function toggleSettings() {
+    setArtifact(null);
     focusSettingsOnOpen.current = !settingsOpen;
     onSettingsOpenChange(!settingsOpen);
   }
@@ -848,7 +869,9 @@ export function Chat({
                       }`}
                     >
                       {m.thinking && <Reasoning text={m.thinking} live={streaming && isLast && !m.content} ms={m.stats?.thinkingMs} />}
-                      {m.content ? <Markdown live={streaming && isLast}>{m.content}</Markdown> : streaming && isLast && !m.thinking && <TypingDots />}
+                      <ArtifactPreview value={openArtifact}>
+                        {m.content ? <Markdown live={streaming && isLast}>{m.content}</Markdown> : streaming && isLast && !m.thinking && <TypingDots />}
+                      </ArtifactPreview>
                       {m.content && !(streaming && isLast) && (
                         // The latest reply, replies with versions and, in a chat written by several models, every reply
                         // naming its model always show their actions; others on hover or focus.
@@ -1070,6 +1093,7 @@ export function Chat({
           <p className="mt-2 text-center text-xs text-muted">Enter to send · Shift+Enter for a new line · {keysOf("palette")} for commands</p>
         </div>
       </div>
+      {artifact && <ArtifactPanel artifact={artifact} onClose={closeArtifact} />}
       <SettingsSidebar
         open={settingsOpen}
         settings={settings}

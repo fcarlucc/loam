@@ -112,6 +112,8 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 **Chat**
 - A guide on the first run: it finds what is missing (an engine, a model) and leads to the first reply
 - Streaming replies with Markdown and syntax-highlighted code; stop, regenerate, retry
+- Web pages and SVG drawings in a reply run next to the chat, in a box with no access to the internet or to your chats,
+  and are saved as a file
 - Math formulas (LaTeX) and Mermaid diagrams, drawn inside the app
 - Edit a sent message or regenerate a reply: every version is kept, switch between them with ◀ 2/3 ▶
 - Regenerate a reply with another model, from any engine, to compare: the new version says which model wrote it

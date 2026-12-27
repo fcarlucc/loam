@@ -6,6 +6,11 @@ things work.
 
 ## [Unreleased]
 
+### Added
+
+- **Preview the pages and drawings a model writes** (HTML and SVG) next to the chat, and save them as a file. A preview
+  starts only when you ask, and can reach neither the internet nor your chats.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
