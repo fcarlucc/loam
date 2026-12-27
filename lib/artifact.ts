@@ -33,13 +33,16 @@ export function artifactPolicy(kind: Artifact["kind"]) {
     "font-src data:",
     "form-action 'none'",
     "base-uri 'none'",
-    "webrtc 'block'", // not covered by the rest; browsers that don't know it ignore it
+    "webrtc 'block'", // not covered by the rest; browsers that don't know it ignore it (see PRELUDE)
   ].join("; ");
 }
 
-// In the frame, localStorage throws: a page that remembers something would stop there. It gets one that lasts as long
-// as the preview.
-const STORAGE = `<script>for (const name of ["localStorage", "sessionStorage"]) {
+// Runs before the page's own code. Direct connections to other computers (WebRTC) are the one thing browsers may not
+// refuse by policy, so what makes them is taken away: enough for any ordinary page, though one made to get around it
+// could find it again (SECURITY.md says so). And localStorage throws in the frame: a page that remembers something
+// would stop there, so it gets one that lasts as long as the preview.
+const PRELUDE = `<script>for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) Object.defineProperty(window, name, { value: undefined });
+for (const name of ["localStorage", "sessionStorage"]) {
   const items = new Map();
   const store = { getItem: (k) => items.get(String(k)) ?? null, setItem: (k, v) => void items.set(String(k), String(v)), removeItem: (k) => void items.delete(String(k)), clear: () => items.clear(), key: (i) => [...items.keys()][i] ?? null, get length() { return items.size; } };
   Object.defineProperty(window, name, { value: store, configurable: true });
@@ -53,7 +56,7 @@ export function artifactDocument({ kind, code }: Artifact, { preview }: { previe
   if (kind === "svg") {
     return `${head}<style>html,body{height:100%;margin:0}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}</style>${code}`;
   }
-  return `${head}<meta name="viewport" content="width=device-width, initial-scale=1">${preview ? STORAGE : ""}\n${code}`;
+  return `${head}<meta name="viewport" content="width=device-width, initial-scale=1">${preview ? PRELUDE : ""}\n${code}`;
 }
 
 // Does the page ask for something from elsewhere? It won't get it, and the user is told why parts may be missing.

@@ -39,7 +39,8 @@ describe("the box it runs in", () => {
         const policy = page.indexOf(`<meta http-equiv="Content-Security-Policy" content="${artifactPolicy("html")}">`);
         assert.ok(policy > 0 && policy < 60);
         assert.ok(page.endsWith(code));
-        assert.equal(page.slice(0, page.length - code.length).includes("<script>"), preview, "only the preview needs the storage's stand-in");
+        assert.equal(page.slice(0, page.length - code.length).includes("<script>"), preview, "only the preview has a script of ours, before the page's");
+        assert.equal(page.includes("RTCPeerConnection"), preview);
       }
     }
   });

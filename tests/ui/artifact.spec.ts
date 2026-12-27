@@ -3,16 +3,28 @@
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
-import { composer, lastReply, openApp, say, send, sendButton } from "./helpers";
+import { composer, lastReply, openApp, replies, say, send, sendButton } from "./helpers";
 
 const block = (language: string, code: string) => ["```" + language, code, "```"].join("\n");
 const panel = (page: Page) => page.getByRole("complementary", { name: "Preview" });
 const frame = (page: Page) => page.frameLocator("iframe[title='Preview of the code in the reply']");
 
 async function reply(page: Page, text: string) {
+  const message = replies(page).nth(await replies(page).count());
   await send(page, say(text));
-  await expect(lastReply(page)).toContainText(/tok\/s/);
+  await expect(message).toContainText(/tok\/s/);
   await expect(sendButton(page)).toBeVisible();
+}
+// What a frame got an answer to. A request the policy refuses is still reported as asked for, but never leaves the browser.
+function answeredToFrames(page: Page) {
+  const urls: string[] = [];
+  page.on("response", (r) => {
+    try {
+      if (r.frame() === page.mainFrame()) return;
+    } catch {} // a frame on its way to another address: just what isn't to happen
+    urls.push(r.url());
+  });
+  return urls;
 }
 async function save(page: Page) {
   const downloading = page.waitForEvent("download");
@@ -106,6 +118,7 @@ const out = {}; const attempt = async (name, fn) => { try { out[name] = String(a
   await attempt("popup", () => (window.open("https://outside.example/popup") ? "opened" : "refused"));
   await attempt("beacon", () => { navigator.sendBeacon("https://outside.example/beacon", "x"); return "asked"; });
   await attempt("socket", () => new Promise((ok, no) => { const s = new WebSocket("wss://outside.example/"); s.onopen = () => ok("open"); s.onerror = no; }));
+  await attempt("webrtc", () => { new RTCPeerConnection({ iceServers: [{ urls: "stun:outside.example" }] }); return "made"; });
   await attempt("worker", () => new Promise((ok, no) => { const w = new Worker(URL.createObjectURL(new Blob(["postMessage('ran')"]))); w.onmessage = () => ok("ran"); w.onerror = no; }));
   await attempt("top", () => { top.location = "https://outside.example/top"; return "asked"; });
   document.querySelector("pre").textContent = JSON.stringify(out);
@@ -113,14 +126,13 @@ const out = {}; const attempt = async (name, fn) => { try { out[name] = String(a
 </script>`,
     ),
   );
-  const asked: string[] = [];
-  page.on("request", (r) => asked.push(r.url()));
+  const answered = answeredToFrames(page);
   await lastReply(page).getByRole("button", { name: "Preview", exact: true }).click();
   await expect(panel(page).getByRole("note")).toContainText("asks for something from the internet");
   await expect(frame(page).locator("pre")).toContainText("socket");
   await expect(frame(page).locator("pre")).toContainText("top");
   const out = JSON.parse((await frame(page).locator("pre").textContent())!);
-  for (const name of ["api", "apiBlind", "internet", "parent", "parentStorage", "cookie", "popup", "socket", "worker"]) expect.soft(out[name], name).toBe("refused");
+  for (const name of ["api", "apiBlind", "internet", "parent", "parentStorage", "cookie", "popup", "socket", "webrtc", "worker"]) expect.soft(out[name], name).toBe("refused");
   expect.soft(out.origin).toBe("null");
   expect.soft(out.storage).toBe("null");
   await frame(page).getByRole("button", { name: "Send", exact: true }).click();
@@ -128,7 +140,7 @@ const out = {}; const attempt = async (name, fn) => { try { out[name] = String(a
   await page.waitForTimeout(500);
   expect(page.url()).toBe(`${app.url}/`);
   expect(context.pages()).toHaveLength(1);
-  expect(asked.filter((u) => /outside|\/api\/(chats|chat\/stop)$/.test(u) || u === `${app.url}/`), "asked for by the preview").toEqual([]);
+  expect(answered, "what the preview got").toEqual([]);
 });
 
 for (const [how, code] of [
@@ -139,12 +151,11 @@ for (const [how, code] of [
   test(`the preview can't be led to another address by ${how}`, async ({ page }) => {
     await openApp(page);
     await reply(page, block("html", `<p>before</p>${code}`));
-    const asked: string[] = [];
-    page.on("request", (r) => asked.push(r.url()));
+    const answered = answeredToFrames(page);
     await lastReply(page).getByRole("button", { name: "Preview", exact: true }).click();
     await expect(panel(page)).toBeVisible();
     await page.waitForTimeout(1000);
-    expect(asked.filter((u) => /outside|\/api\/chats$/.test(u))).toEqual([]);
+    expect(answered).toEqual([]);
   });
 }
 
@@ -152,8 +163,11 @@ test("a drawing is shown without its scripts, and saved with its shapes only", a
   await openApp(page);
   await reply(page, block("svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100" onload="document.title='ran'"><script>document.title = "ran"</script><circle cx="5" cy="5" r="4" fill="red"/><image href="https://outside.example/a.png"/></svg>`));
   await lastReply(page).getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(frame(page).locator("circle")).toBeVisible();
-  expect(await frame(page).locator("svg").evaluate(() => document.title)).toBe("");
+  // No scripts at all in its frame.
+  const drawing = panel(page).locator("iframe");
+  await expect(drawing).toBeVisible();
+  await expect(drawing).toHaveAttribute("sandbox", "");
+  await expect(drawing).toHaveAttribute("srcdoc", /<circle/);
   const file = await save(page);
   expect(file.name).toBe("drawing.svg");
   expect(file.text).toContain("<circle");

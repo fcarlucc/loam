@@ -49,6 +49,9 @@ math and diagrams point elsewhere. The tests run on every push (see the CI badge
 
 ## Known limits
 
+- In a preview, browsers may not refuse direct connections between computers (WebRTC) by policy. Loam takes away what
+  makes them, which a page written on purpose to get around it might undo: it could then send out what is in the page
+  itself, never your chats.
 - A page saved as a file keeps the policy that refuses requests, but once you open it, it is a page in your browser like
   any other: a link or a script in it can take you to another address. Open what you would trust.
 - Ollama's own API (port 11434) also listens on the loopback only, but by default Ollama lets any page served from

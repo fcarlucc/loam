@@ -88,7 +88,7 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
         <div className="flex items-center gap-1">
           {preview && artifact && (
             <>
-              <button onClick={() => preview(artifact)} title="Run it next to the chat, with no access to the internet or to your chats" className={blockButton}>
+              <button onClick={() => preview(artifact)} title="Run it next to the chat, kept from the internet and from your chats" className={blockButton}>
                 <PlayIcon width={14} height={14} />
                 Preview
               </button>
