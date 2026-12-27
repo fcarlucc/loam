@@ -8,6 +8,7 @@ import { getPref, setPref, type ThemePref } from "@/lib/theme";
 import type { CatalogModel } from "@/lib/catalog";
 import type { ChatSettings, ChatSummary, EngineModels, ModelChoice, ModelInfo } from "@/lib/types";
 import { Chat, type ChatHandle } from "./Chat";
+import { ChatFilesDialog } from "./ChatFilesDialog";
 import { type Command, CommandPalette, type PaletteMode, ShortcutsDialog } from "./CommandPalette";
 import { type CompareMode, CompareView } from "./CompareView";
 import { type DashboardTab, DashboardView } from "./DashboardView";
@@ -74,6 +75,7 @@ function paletteItems({
     { id: "benchmark", group: "Go to", label: "Run a benchmark", keywords: "measure speed tokens per second fast" },
     ...(canManageModels ? [{ id: "models", group: "Go to", label: "Models & memory", keywords: "download delete unload" }] : []),
     { id: "engines", group: "Go to", label: "Engines", keywords: "ollama lm studio llama.cpp mlx server" },
+    { id: "files", group: "Go to", label: "Import and export chats", keywords: "save download markdown json chatgpt claude open webui move history" },
     { id: "theme:light", group: "Theme", label: "Light theme", current: theme === "light" },
     { id: "theme:dark", group: "Theme", label: "Dark theme", current: theme === "dark" },
     { id: "theme:system", group: "Theme", label: "Match system theme", current: theme === "system" },
@@ -119,6 +121,7 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
   const [enginesOpen, setEnginesOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   // What the main area shows besides a chat.
   const [screen, setScreen] = useState<"chat" | "discover" | "compare" | "dashboard">("chat");
   // The dashboard's tab is kept here, so that it is found as it was left, and a command can open one directly.
@@ -394,6 +397,7 @@ export function AppShell() {
       },
       models: () => setModelsOpen(true),
       engines: () => setEnginesOpen(true),
+      files: () => setFilesOpen(true),
       help: () => setShortcutsOpen(true),
     };
     actions[id]?.();
@@ -444,6 +448,10 @@ export function AppShell() {
       onOpenEngines={() => {
         setMobileOpen(false);
         setEnginesOpen(true);
+      }}
+      onOpenFiles={() => {
+        setMobileOpen(false);
+        setFilesOpen(true);
       }}
     />
   );
@@ -552,6 +560,15 @@ export function AppShell() {
         />
       )}
       {enginesOpen && <EnginesDialog engines={engines} onClose={() => setEnginesOpen(false)} onChanged={() => void refreshEngines()} />}
+      {filesOpen && (
+        <ChatFilesDialog
+          current={(screen === "chat" && current) || null}
+          chats={chats}
+          choice={choice}
+          onImported={() => void refreshChats()}
+          onClose={() => setFilesOpen(false)}
+        />
+      )}
       {palette && (
         <CommandPalette {...paletteContent!} initialMode={palette.mode} onRun={runCommand} onClose={() => setPalette(null)} />
       )}

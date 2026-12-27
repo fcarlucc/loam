@@ -6,6 +6,12 @@ things work.
 
 ## [Unreleased]
 
+### Added
+
+- **Export and import chats**: a chat as Markdown to read or share, one or all of them as JSON with every version and
+  file, and back in. Exports from Open WebUI, ChatGPT and Claude can be imported too. Everything is read on your
+  computer, and imported replies don't count in the usage figures.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
