@@ -1,6 +1,9 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { BenchmarkDetails } from "./benchmark-types";
 import type { ArenaVote } from "./arena";
+import { restoreBackup, writeBackup } from "./backup";
 import { openDatabase } from "./data-dir";
 import { migrate } from "./migrations";
 import { isKeepAlive, KEEP_ALIVE_DEFAULT, parseSettings } from "./settings";
@@ -22,7 +25,7 @@ import type {
 export const DEFAULT_TITLE = "New chat";
 
 // One connection, opened on first use and kept across dev hot reloads.
-const g = globalThis as unknown as { __db?: DatabaseSync };
+const g = globalThis as unknown as { __db?: DatabaseSync; __restores?: number };
 let migrated = false;
 
 function db() {
@@ -37,6 +40,26 @@ function db() {
     migrated = true;
   }
   return g.__db;
+}
+
+// How many times a backup has been restored since the app started. What waits for an engine and then writes to a chat
+// compares it with what it was before: after a restore the same id can be another chat.
+export const restoreCount = () => g.__restores ?? 0;
+
+// Everything, in one file (see lib/backup.ts).
+export const saveBackup = (file: string) => writeBackup(db(), file);
+
+// Replaces everything with a backup that has been checked. What was there is first saved next to the database, in
+// backups/: returns that file.
+export function restoreFrom(file: string) {
+  const { file: current } = db().prepare("PRAGMA database_list").get() as { file: string };
+  const dir = path.join(path.dirname(current), "backups");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const copy = path.join(dir, `before-restore-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
+  writeBackup(db(), copy);
+  restoreBackup(db(), file);
+  g.__restores = restoreCount() + 1;
+  return copy;
 }
 
 function parseJson(text: unknown): unknown {

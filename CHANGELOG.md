@@ -6,6 +6,11 @@ things work.
 
 ## [Unreleased]
 
+### Added
+
+- **Back up and restore**: every chat, its files and the settings in one file, saved while you go on using Loam. A backup
+  is checked, and shows what it holds, before it replaces anything, and what it replaces is kept.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

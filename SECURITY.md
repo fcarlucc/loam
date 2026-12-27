@@ -19,6 +19,9 @@ enforced, and how to report a problem.
   anything from anywhere but the app (images, fonts, styles, media, fetches, frames, workers), whatever a reply
   contains.
 - **Deleted means deleted.** Deleting a chat also wipes its text from the database files (SQLite `secure_delete`).
+- **A backup is yours to keep safe.** The file isn't encrypted, and neither is the copy a restore keeps of what it
+  replaces, in `backups/` inside the data folder: deleting a chat doesn't reach either. A file to restore is checked
+  before anything changes, and an engine it brings still follows the rule on other machines below.
 - **Temporary chats leave no trace.** A temporary chat is never written to the database: the page holds it in memory
   and it is gone once you leave it. Its notifications don't quote it.
 - **Comparisons aren't kept.** Questions and answers of a comparison are saved only if you go on with one as a chat. Votes

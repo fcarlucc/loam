@@ -13,6 +13,7 @@ import {
   getLeafId,
   getMessage,
   getPath,
+  restoreCount,
   transaction,
   updateChat,
 } from "@/lib/db";
@@ -113,6 +114,7 @@ export async function POST(request: Request) {
   const system = systemContent(settings.system, view.summary);
   const messages: ModelMessage[] = system ? [{ role: "system", content: system }, ...history] : history;
 
+  const restores = restoreCount();
   const upstream = new AbortController();
   // The client left (other chat, closed tab): stop the engine too, even while the model is still loading.
   request.signal.addEventListener("abort", () => upstream.abort());
@@ -130,6 +132,12 @@ export async function POST(request: Request) {
     });
   } catch (e) {
     return engineFailure(e);
+  }
+
+  // A backup was restored while the engine was getting ready: this chat is gone, and its id may be another's.
+  if (restoreCount() !== restores) {
+    upstream.abort();
+    return jsonError("Your chats were replaced by a backup meanwhile", 409);
   }
 
   const engineId = engine.config.id;
