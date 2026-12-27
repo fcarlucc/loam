@@ -196,6 +196,7 @@ describe("Homebrew's service, with a stand-in for brew", { skip: process.platfor
         ${then}`;
       const child = spawn(process.execPath, ["--input-type=module", "-e", script], {
         stdio: "ignore",
+        detached: true, // a process group of its own, like a job started from a terminal
         env: { ...process.env, LOAM_OLLAMA: "brew", TMPDIR: join(home, "tmp"), PATH: `${home}${delimiter}${process.env.PATH}` },
       });
       children.push(child);
@@ -221,6 +222,16 @@ describe("Homebrew's service, with a stand-in for brew", { skip: process.platfor
     await once(run("await o.stop(); process.exit(0);"), "exit");
     await until(() => left().length === 0, "the watcher to end");
     assert.deepEqual(lines(), [...STARTED, ...STOPPED, ...STOPPED]);
+  });
+
+  it("Ctrl+C again while the service is stopping doesn't interrupt the stop", LONG, async () => {
+    const { run, lines, left } = setUp();
+    const child = run(`process.on("SIGINT", () => {}); await o.stop(); process.exit(0);`);
+    await until(() => lines().includes("stop begins"), "the stop to begin");
+    process.kill(-child.pid, "SIGINT"); // the terminal signals the whole foreground job
+    await once(child, "exit");
+    await until(() => left().length === 0, "the watcher to end");
+    assert.deepEqual(lines(), [...STARTED, ...STOPPED], "stopped at the first try, with no need for the watcher");
   });
 
   it("a launcher started right after another was killed waits for that one's service to stop", LONG, async () => {
@@ -253,6 +264,40 @@ describe("Homebrew's service, with a stand-in for brew", { skip: process.platfor
     const took = await wait();
     assert.ok(took >= 300 && took < 2000, `${took} ms`);
     await earlierWatchers({ dir: join(folder, "missing") });
+  });
+});
+
+describe("an Ollama that was already running", { skip: process.platform === "win32" }, () => {
+  it("has its models unloaded even if Ctrl+C is pressed again meanwhile", LONG, async () => {
+    let asked = false;
+    let unloads = 0;
+    const server = http.createServer((req, res) => {
+      if (req.url === "/api/generate") {
+        unloads++;
+        return res.end("{}");
+      }
+      if (req.url !== "/api/ps") return res.end("{}");
+      asked = true;
+      setTimeout(() => res.end(JSON.stringify({ models: [{ name: "a" }] })), 1000);
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const script = `import { createOllama } from ${JSON.stringify(pathToFileURL(join(ROOT, "scripts", "ollama.mjs")).href)};
+        process.on("SIGINT", () => {});
+        const o = await createOllama({ url: "http://127.0.0.1:${server.address().port}", log() {} });
+        await o.stop();
+        process.exit(0);`;
+      const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: "ignore", detached: true, env: { ...process.env, LOAM_OLLAMA: "external" } });
+      children.push(child);
+      await until(() => asked, "the unloading to begin");
+      process.kill(-child.pid, "SIGINT");
+      await once(child, "exit");
+      assert.equal(unloads, 1);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 });
 
