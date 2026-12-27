@@ -69,6 +69,13 @@ addEventListener("click", (e) => {
   location.hash = href; // for a page that shows its parts by address
   if (target) target.scrollIntoView();
 });
+// Neither has a form: the policy refuses to send it, and the browser would empty the frame. What the page itself does with
+// it goes on, and so does closing a dialog.
+addEventListener("submit", (e) => {
+  const method = (e.submitter && e.submitter.getAttribute("formmethod")) || e.target.getAttribute("method") || "";
+  if (method.toLowerCase() !== "dialog") e.preventDefault();
+});
+HTMLFormElement.prototype.submit = () => {};
 for (const name of ["localStorage", "sessionStorage"]) {
   const items = new Map();
   const store = { getItem: (k) => items.get(String(k)) ?? null, setItem: (k, v) => void items.set(String(k), String(v)), removeItem: (k) => void items.delete(String(k)), clear: () => items.clear(), key: (i) => [...items.keys()][i] ?? null, get length() { return items.size; } };
@@ -86,7 +93,7 @@ const withoutLinks = (code: string) => code.replace(/<link(?=[\s/>])(?:"[^"]*"|'
 export function artifactDocument({ kind, code }: Artifact, { preview }: { preview: boolean }) {
   const head = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${artifactPolicy(kind)}"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="referrer" content="no-referrer">`;
   if (kind === "svg") {
-    return `${head}<style>html,body{height:100%;margin:0}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}</style>${preview ? withoutLinks(code) : code}`;
+    return `${head}<style>html,body{height:100%;margin:0}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}${preview ? "a{pointer-events:none}" : ""}</style>${preview ? withoutLinks(code) : code}`;
   }
   return `${head}<meta name="viewport" content="width=device-width, initial-scale=1">${preview ? `${PRELUDE}\n${withoutLinks(code)}` : `\n${code}`}`;
 }

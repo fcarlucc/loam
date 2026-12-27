@@ -103,7 +103,8 @@ test("nothing in the preview reaches the app, its storage or the internet", asyn
       "html",
       `<img src="https://outside.example/img.png"><link rel="preconnect" href="https://outside.example"><link rel="stylesheet" href="https://outside.example/a.css"><script src="https://outside.example/a.js"></script>
 <iframe src="https://outside.example/frame"></iframe><iframe src="/"></iframe><img src="/api/chats"><style>@import url(https://outside.example/b.css); body{background:url(https://outside.example/c.png)}</style>
-<form action="/api/chat/stop" method="post"><button>Send</button></form><form action="https://outside.example/form"><button>Send out</button></form><pre></pre>
+<form action="/api/chat/stop" method="post"><button>Send</button></form><form action="https://outside.example/form"><button>Send out</button></form>
+<form action="/api/chat/stop" method="post" onsubmit="event.stopPropagation()"><button>Force to the app</button></form><form action="https://outside.example/form" onsubmit="event.stopPropagation()"><button>Force out</button></form><pre></pre>
 <script>
 const out = {}; const attempt = async (name, fn) => { try { out[name] = String(await fn()); } catch (e) { out[name] = "refused"; } };
 (async () => {
@@ -138,6 +139,13 @@ const out = {}; const attempt = async (name, fn) => { try { out[name] = String(a
   await frame(page).getByRole("button", { name: "Send", exact: true }).click();
   await frame(page).getByRole("button", { name: "Send out" }).click();
   await page.waitForTimeout(500);
+  await expect(frame(page).locator("pre"), "the page is still there").toContainText("top");
+  // A page that gets around that finds the policy: the frame is left empty, and nothing is sent.
+  for (const name of ["Force to the app", "Force out"]) {
+    await panel(page).getByRole("button", { name: "Start the preview over" }).click();
+    await frame(page).getByRole("button", { name }).click();
+    await page.waitForTimeout(500);
+  }
   expect(page.url()).toBe(`${app.url}/`);
   expect(context.pages()).toHaveLength(1);
   expect(answered, "what the preview got").toEqual([]);
@@ -158,6 +166,29 @@ for (const [how, code] of [
     expect(answered).toEqual([]);
   });
 }
+
+test("a form the page handles itself works, and one it doesn't leaves the page as it is", async ({ page }) => {
+  await openApp(page);
+  await reply(
+    page,
+    block(
+      "html",
+      `<form id="add"><input aria-label="Item"><button>Add</button></form><form action="/search"><button>Search</button></form><button onclick="document.forms[1].submit()">Search by script</button>
+<dialog open><form method="dialog"><button>Done</button></form></dialog><ul></ul>
+<script>document.getElementById("add").addEventListener("submit", (e) => { e.preventDefault(); document.querySelector("ul").innerHTML += "<li>" + e.target[0].value + "</li>"; });</script>`,
+    ),
+  );
+  await lastReply(page).getByRole("button", { name: "Preview", exact: true }).click();
+  const inside = frame(page);
+  await inside.getByRole("button", { name: "Done" }).click();
+  await expect(inside.getByRole("button", { name: "Done" })).toBeHidden();
+  await inside.getByLabel("Item").fill("milk");
+  await inside.getByRole("button", { name: "Add" }).click();
+  await inside.getByRole("button", { name: "Search", exact: true }).click();
+  await inside.getByRole("button", { name: "Search by script" }).click();
+  await page.waitForTimeout(300);
+  await expect(inside.getByRole("listitem")).toHaveText("milk");
+});
 
 test("a link inside the page scrolls to its place, and one to elsewhere leaves the page as it is", async ({ page }) => {
   await openApp(page);
