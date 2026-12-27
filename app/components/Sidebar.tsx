@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ChatSummary, EngineModels } from "@/lib/types";
-import { ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PlugIcon, PlusIcon, TrashIcon } from "./icons";
+import { ChartIcon, ChatIcon, ColumnsIcon, CubeIcon, DownloadIcon, PencilIcon, PinIcon, PlugIcon, PlusIcon, TrashIcon } from "./icons";
 import { EngineStatus } from "./EngineStatus";
 import type { useOllamaStatus } from "./OllamaStatus";
 import { NotifyToggle } from "./NotifyToggle";
@@ -14,6 +14,7 @@ const DAY = 86_400_000;
 function groupChats(chats: ChatSummary[]) {
   const startOfToday = new Date().setHours(0, 0, 0, 0);
   const groups: { label: string; chats: ChatSummary[] }[] = [
+    { label: "Pinned", chats: [] },
     { label: "Today", chats: [] },
     { label: "Yesterday", chats: [] },
     { label: "Previous 7 days", chats: [] },
@@ -21,7 +22,7 @@ function groupChats(chats: ChatSummary[]) {
   ];
   for (const chat of chats) {
     const age = startOfToday - chat.updated_at;
-    groups[age < 0 ? 0 : age < DAY ? 1 : age < 7 * DAY ? 2 : 3].chats.push(chat);
+    groups[chat.pinned ? 0 : age < 0 ? 1 : age < DAY ? 2 : age < 7 * DAY ? 3 : 4].chats.push(chat);
   }
   return groups.filter((g) => g.chats.length > 0);
 }
@@ -32,12 +33,14 @@ function ChatItem({
   onSelect,
   onDelete,
   onRename,
+  onPin,
 }: {
   chat: ChatSummary;
   active: boolean;
   onSelect: () => void;
   onDelete: () => void;
   onRename: (title: string) => void;
+  onPin: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -116,6 +119,18 @@ function ChatItem({
         {chat.title}
       </button>
       <button
+        onClick={onPin}
+        data-pin={chat.id}
+        aria-pressed={chat.pinned}
+        aria-label={`Pin chat "${chat.title}"`}
+        title={chat.pinned ? "Unpin chat" : "Pin chat"}
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-opacity hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 ${
+          chat.pinned ? "text-fg" : "text-muted opacity-0"
+        }`}
+      >
+        <PinIcon width={15} height={15} />
+      </button>
+      <button
         onClick={() => {
           cancelled.current = false;
           setEditing(true);
@@ -149,6 +164,7 @@ export function Sidebar({
   onSelect,
   onDelete,
   onRename,
+  onPin,
   onOpenModels,
   onOpenEngines,
   onOpenResult,
@@ -166,6 +182,7 @@ export function Sidebar({
   onSelect: (id: number) => void;
   onDelete: (id: number) => void;
   onRename: (id: number, title: string) => void;
+  onPin: (id: number, pinned: boolean) => Promise<void>;
   onOpenModels: () => void;
   onOpenEngines: () => void;
   onOpenResult: (chatId: number, messageId: number | null) => void;
@@ -174,6 +191,14 @@ export function Sidebar({
   onOpenDashboard: () => void;
 }) {
   const search = useChatSearch();
+  const list = useRef<HTMLElement>(null);
+  // The chat moves to another group of the list, which takes the keyboard's focus away: give it back.
+  const pin = async (chat: ChatSummary) => {
+    await onPin(chat.id, !chat.pinned);
+    setTimeout(() => {
+      if (document.activeElement === document.body) list.current?.querySelector<HTMLElement>(`[data-pin="${chat.id}"]`)?.focus({ preventScroll: true });
+    }, 0);
+  };
   return (
     <div className="flex h-full w-72 flex-col gap-3 border-r border-border bg-panel p-3">
       <div className="flex items-center gap-2 px-1 pt-1">
@@ -192,7 +217,7 @@ export function Sidebar({
 
       <SearchBox query={search.query} onChange={search.setQuery} />
 
-      <nav aria-label="Saved chats" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+      <nav ref={list} aria-label="Saved chats" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         {search.active ? (
           <SearchResults hits={search.hits} onOpen={onOpenResult} />
         ) : chatsError && chats.length === 0 ? (
@@ -219,6 +244,7 @@ export function Sidebar({
                     onSelect={() => onSelect(chat.id)}
                     onDelete={() => onDelete(chat.id)}
                     onRename={(title) => onRename(chat.id, title)}
+                    onPin={() => void pin(chat)}
                   />
                 ))}
               </div>

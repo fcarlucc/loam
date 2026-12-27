@@ -70,6 +70,21 @@ export function chatsSuite(env) {
       await env.api.delete(url);
     });
 
+    it("pins and unpins a chat, without changing its date", async () => {
+      const { id } = await chat(env.api, { chatId: null, content: "Pin me", model: MODEL });
+      const url = `/api/chats/${id}`;
+      const before = (await env.api.json(url)).data.chat;
+      assert.equal(before.pinned, false);
+      for (const pinned of [true, false]) {
+        const res = await env.api.json(url, { method: "PATCH", body: { pinned } });
+        assert.equal(res.status, 200);
+        assert.deepEqual(res.data.chat, { ...before, pinned }, "nothing else changes");
+        assert.equal((await env.api.json("/api/chats")).data.chats.find((c) => c.id === id).pinned, pinned);
+      }
+      for (const pinned of [1, "yes", null]) assert.equal((await env.api.json(url, { method: "PATCH", body: { pinned } })).status, 400);
+      await env.api.delete(url);
+    });
+
     it("deletes a chat for good: rows, search index and database files", async () => {
       const token = "zebrafish7f3a9c"; // a word that appears nowhere else
       const { id, text } = await chat(env.api, { chatId: null, content: `Remember the word ${token}.`, model: MODEL });

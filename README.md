@@ -126,7 +126,7 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 - Keyboard first: ⌘K opens a command palette for every action, chat and model; ⌘/ lists the shortcuts
 
 **History**
-- Chat list grouped by date, with full-text search across every message
+- Chat list grouped by date, with the chats you pin at the top, and full-text search across every message
 - Deleting a chat wipes its text from the database files, not just from the list
 - Temporary chats: never saved, never listed or searchable, gone once you leave them
 

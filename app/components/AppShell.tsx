@@ -55,6 +55,7 @@ function paletteItems({
   canManageModels: boolean;
 }) {
   const theme = getPref();
+  const openChat = chats.find((c) => c.id === openChatId);
   const commands: Command[] = [
     { id: "new-chat", group: "Actions", label: "New chat", keys: keysOf("newChat") },
     { id: "new-temporary-chat", group: "Actions", label: "New temporary chat", keywords: "private incognito not saved" },
@@ -65,6 +66,7 @@ function paletteItems({
       : []),
     ...(chat?.streaming ? [{ id: "stop", group: "Actions", label: "Stop generating", keys: keysOf("stop") }] : []),
     ...(chat?.canCompact ? [{ id: "compact", group: "Actions", label: "Compact chat", keywords: "summarize context free shorten" }] : []),
+    ...(openChat ? [{ id: "pin", group: "Actions", label: openChat.pinned ? "Unpin chat" : "Pin chat", keywords: "keep top favorite list" }] : []),
     ...(chat ? [{ id: "settings", group: "Actions", label: "Chat settings", keywords: "system prompt temperature context reasoning" }] : []),
     { id: "composer", group: "Actions", label: "Focus the message box", keys: keysOf("focusComposer"), keywords: "write type" },
     { id: "discover", group: "Go to", label: "Discover models", keywords: "download find catalog recommended fit memory" },
@@ -314,6 +316,17 @@ export function AppShell() {
     await refreshChats();
   };
 
+  const pin = async (id: number, pinned: boolean) => {
+    try {
+      await fetch(`/api/chats/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned }),
+      });
+    } catch {}
+    await refreshChats();
+  };
+
   // The search box of the sidebar on screen; on a small window the sidebar is a drawer, opened first.
   const focusSearch = () => {
     const visible = () =>
@@ -377,6 +390,7 @@ export function AppShell() {
       stop: () => chatRef.current?.stop(),
       settings: () => chatRef.current?.toggleSettings(),
       compact: () => chatRef.current?.compact(),
+      pin: () => current && void pin(current.id, !current.pinned),
       composer: focusComposer,
       discover: () => setScreen("discover"),
       compare: () => {
@@ -424,6 +438,7 @@ export function AppShell() {
       onSelect={open}
       onDelete={remove}
       onRename={rename}
+      onPin={pin}
       onOpenResult={(id, messageId) => void openResult(id, messageId)}
       onOpenDiscover={() => {
         setMobileOpen(false);

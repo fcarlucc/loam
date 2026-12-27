@@ -45,6 +45,8 @@ export const MIGRATIONS: Migration[] = [
         );
       `),
   },
+  // Chats kept at the top of the list, whatever their date.
+  { version: 4, name: "pinned chats", up: (conn) => conn.exec("ALTER TABLE chats ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0") },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

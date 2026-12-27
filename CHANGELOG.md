@@ -6,6 +6,10 @@ things work.
 
 ## [Unreleased]
 
+### Added
+
+- **Pin a chat** to keep it at the top of the list, from its row or the command palette.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

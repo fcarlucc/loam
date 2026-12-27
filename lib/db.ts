@@ -48,7 +48,7 @@ function parseJson(text: unknown): unknown {
   }
 }
 
-type ChatRow = Omit<ChatSummary, "settings"> & { settings: string | null };
+type ChatRow = Omit<ChatSummary, "settings" | "pinned"> & { settings: string | null; pinned: number };
 type MessageRow = {
   id: number;
   parent_id: number | null;
@@ -62,8 +62,12 @@ type MessageRow = {
   summary: string | null;
 };
 
-const CHAT_COLUMNS = "id, title, engine, model, settings, branch_of, created_at, updated_at";
-const toChat = ({ settings, ...row }: ChatRow): ChatSummary => ({ ...row, settings: parseSettings(parseJson(settings)) ?? {} });
+const CHAT_COLUMNS = "id, title, engine, model, settings, branch_of, pinned, created_at, updated_at";
+const toChat = ({ settings, pinned, ...row }: ChatRow): ChatSummary => ({
+  ...row,
+  pinned: pinned === 1,
+  settings: parseSettings(parseJson(settings)) ?? {},
+});
 
 export function transaction<T>(fn: () => T): T {
   db().exec("BEGIN");
@@ -94,13 +98,15 @@ export function createChat(title: string, engine: string, model: string, setting
   return Number(lastInsertRowid);
 }
 
-export function updateChat(id: number, fields: { title?: string; engine?: string; model?: string; settings?: ChatSettings }) {
+// None of these counts as activity: the chat keeps its date.
+export function updateChat(id: number, fields: { title?: string; engine?: string; model?: string; settings?: ChatSettings; pinned?: boolean }) {
   if (fields.title !== undefined) db().prepare("UPDATE chats SET title = ? WHERE id = ?").run(fields.title, id);
   if (fields.engine !== undefined) db().prepare("UPDATE chats SET engine = ? WHERE id = ?").run(fields.engine, id);
   if (fields.model !== undefined) db().prepare("UPDATE chats SET model = ? WHERE id = ?").run(fields.model, id);
   if (fields.settings !== undefined) {
     db().prepare("UPDATE chats SET settings = ? WHERE id = ?").run(JSON.stringify(fields.settings), id);
   }
+  if (fields.pinned !== undefined) db().prepare("UPDATE chats SET pinned = ? WHERE id = ?").run(fields.pinned ? 1 : 0, id);
 }
 
 // Deletes a chat and its messages for good: besides secure_delete, the search index is compacted (it can

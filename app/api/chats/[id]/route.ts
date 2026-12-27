@@ -13,7 +13,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/chats/[id]">) {
   return Response.json({ chat, messages: getPath(chat.id) });
 }
 
-// Rename a chat and/or change its settings.
+// Rename a chat, change its settings and/or pin it to the top of the list.
 export async function PATCH(request: Request, ctx: RouteContext<"/api/chats/[id]">) {
   const chat = await chatFrom(ctx);
   if (!chat) return jsonError("Chat not found", 404);
@@ -26,9 +26,11 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/chats/[id]
   }
   const settings = body.settings === undefined ? undefined : parseSettings(body.settings);
   if (settings === null) return jsonError("Invalid settings", 400);
-  if (title === undefined && settings === undefined) return jsonError("Nothing to update", 400);
+  const { pinned } = body;
+  if (pinned !== undefined && typeof pinned !== "boolean") return jsonError("Invalid pinned", 400);
+  if (title === undefined && settings === undefined && pinned === undefined) return jsonError("Nothing to update", 400);
 
-  updateChat(chat.id, { title, settings });
+  updateChat(chat.id, { title, settings, pinned });
   return Response.json({ chat: getChat(chat.id) });
 }
 
