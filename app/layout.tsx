@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Loam",
-  description: "Chat client for Local Offline AI Models",
+  description: "A private workspace for the AI models on your own computer",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
