@@ -1,7 +1,7 @@
 // Starts Ollama, then Next (reachable from this machine only), and stops Ollama when Next ends: see
 // scripts/launch.mjs. With --no-ollama it only starts Next, leaving Ollama alone.
 import { createRequire } from "node:module";
-import { launch, log } from "./launch.mjs";
+import { launch, log, NO_VERSION_CHECK } from "./launch.mjs";
 import { freePort } from "./ports.mjs";
 
 const require = createRequire(import.meta.url);
@@ -28,6 +28,6 @@ await launch({
       log(`Open http://localhost:${port}`);
     }
     const nextBin = require.resolve("next/dist/bin/next");
-    return { args: [nextBin, "dev", ...extra, ...args], options: { stdio: ["inherit", "inherit", "inherit"], env } };
+    return { args: [nextBin, "dev", ...extra, ...args], options: { stdio: ["inherit", "inherit", "inherit"], env: { ...env, ...NO_VERSION_CHECK } } };
   },
 });

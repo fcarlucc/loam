@@ -36,7 +36,8 @@ enforced, and how to report a problem.
 The only outbound connections are to the engines you configured (Ollama, LM Studio, llama.cpp, MLX…), which must be
 on this machine (`localhost`, `127.0.0.1` or `[::1]`) unless you start the app with `ALLOW_REMOTE_ENGINES=1`, and
 the ones you ask for (downloading a model through Ollama, or `loam --check-update`, which asks the npm registry for the
-latest version's number). Loam never looks for updates by itself. Next.js also fetches the Geist font files once when
+latest version's number). Loam never looks for updates by itself, and the
+checks Next.js would make for its own (new versions, security advisories) are off. Next.js still fetches the Geist font files once when
 it compiles; the npm package comes compiled, with the fonts inside.
 
 ## How it is checked

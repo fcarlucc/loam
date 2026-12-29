@@ -39,6 +39,8 @@ The first start updates the database, and Loam 0.2.0 can't open it afterwards. T
 
 - Next.js 16.5.3 and newer versions of the libraries that had known vulnerabilities. Next's image service, which Loam
   never used, is now off.
+- Started from the source, Loam no longer lets Next.js ask the npm registry for its own new versions and security
+  advisories.
 
 ## [0.2.0] - 2026-12-25
 
