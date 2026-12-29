@@ -21,7 +21,7 @@ const DIST = join(ROOT, "dist");
 const OUT = join(DIST, "npm");
 const NAME = "loam-ai";
 // What the command needs of scripts/: the launcher, not the tools of the repository.
-const SCRIPTS = ["cli.mjs", "launch.mjs", "ollama.mjs", "ollama-keeper.mjs", "ollama-unload.mjs", "ollama-watch.mjs", "parent-watch.mjs", "ports.mjs"];
+const SCRIPTS = ["cli.mjs", "launch.mjs", "model-storage.mjs", "ollama.mjs", "ollama-keeper.mjs", "ollama-unload.mjs", "ollama-watch.mjs", "parent-watch.mjs", "ports.mjs"];
 // Traced into the build though the app never loads it: the image libraries, compiled for one system.
 const LEFT_OUT = /^(sharp|@img|@next\/safe-image-optimization.*)$/;
 

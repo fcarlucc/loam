@@ -197,7 +197,7 @@ describe("Homebrew's service, with a stand-in for brew", { skip: process.platfor
       const child = spawn(process.execPath, ["--input-type=module", "-e", script], {
         stdio: "ignore",
         detached: true, // a process group of its own, like a job started from a terminal
-        env: { ...process.env, LOAM_OLLAMA: "brew", TMPDIR: join(home, "tmp"), PATH: `${home}${delimiter}${process.env.PATH}` },
+        env: { ...process.env, LOAM_DATA_DIR: join(home, "data"), LOAM_OLLAMA: "brew", TMPDIR: join(home, "tmp"), PATH: `${home}${delimiter}${process.env.PATH}` },
       });
       children.push(child);
       return child;
@@ -288,7 +288,7 @@ describe("an Ollama that was already running", { skip: process.platform === "win
         const o = await createOllama({ url: "http://127.0.0.1:${server.address().port}", log() {} });
         await o.stop();
         process.exit(0);`;
-      const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: "ignore", detached: true, env: { ...process.env, LOAM_OLLAMA: "external" } });
+      const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: "ignore", detached: true, env: { ...process.env, LOAM_DATA_DIR: join(dir, "data"), LOAM_OLLAMA: "external" } });
       children.push(child);
       await until(() => asked, "the unloading to begin");
       process.kill(-child.pid, "SIGINT");
