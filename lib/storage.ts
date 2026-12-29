@@ -1,5 +1,5 @@
 import { statfs } from "node:fs/promises";
-import { defaultFolder, folderState, listDisks, readChoice, stateMessage } from "../scripts/model-storage.mjs";
+import { folderState, homeFolder, listDisks, readChoice, stateMessage } from "../scripts/model-storage.mjs";
 import { engineConfig } from "./engines";
 import { BUILTIN_OLLAMA_ID } from "./engines/presets";
 import { canPowerOllama } from "./ollama-power";
@@ -29,6 +29,14 @@ function chosen() {
 // Why Ollama can't have its models now, or null. Only where the choice counts.
 export const storageProblem = () => (storageApplies() === "live" ? chosen().problem : null);
 
+// Why a download must wait, or null: the disk is gone, or the folder chosen comes into use only when Loam is started
+// again and the model would land on this computer.
+export function downloadProblem() {
+  if (storageApplies() !== "restart") return storageProblem();
+  const { choice, problem } = chosen();
+  return choice || problem ? "You chose another folder for the models: quit Loam and start it again to use it, then download." : null;
+}
+
 // Was a folder chosen that a start from here would ignore? Then Ollama must not be started: the models of this
 // computer would show up in place of the others.
 export const storageIgnored = () => {
@@ -48,15 +56,20 @@ async function freeBytes(folder: string) {
 
 export async function modelStorage(): Promise<ModelStorage> {
   const { choice, problem } = chosen();
-  const own = defaultFolder();
+  const applies = storageApplies();
+  // Homebrew's service doesn't see OLLAMA_MODELS. An Ollama that Loam didn't start may keep its models anywhere.
+  const fromEnv = applies === "live" ? process.env.OLLAMA_MODELS || null : null;
+  const own = applies === "no" ? null : (fromEnv ?? homeFolder());
+  const inUse = applies === "live" && choice ? choice.folder : own;
   const disks = await Promise.all(listDisks().map(async (disk) => ({ ...disk, freeBytes: await freeBytes(disk.path) })));
   return {
-    applies: storageApplies(),
+    applies,
     folder: choice?.folder ?? null,
     external: choice?.external ?? false,
-    defaultFolder: own,
+    ownFolder: own,
+    ownFromEnv: fromEnv !== null,
     problem,
-    freeBytes: problem ? null : await freeBytes(choice?.folder ?? own),
+    freeBytes: inUse && !(applies === "live" && problem) ? await freeBytes(inUse) : null,
     disks,
   };
 }

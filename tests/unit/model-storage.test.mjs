@@ -149,7 +149,9 @@ describe("starting Ollama", () => {
   });
 
   it("nothing is added to Ollama's settings without a folder", () => {
-    assert.deepEqual(serveEnv(null, { homebrew: true }), {});
+    assert.deepEqual(serveEnv(null, { env: {} }), {});
+    // Back to this computer's models while still in place of Homebrew's service: as that would run them.
+    assert.deepEqual(serveEnv(null, { homebrew: true, env: {} }), { OLLAMA_FLASH_ATTENTION: "1", OLLAMA_KV_CACHE_TYPE: "q8_0" });
     assert.deepEqual(serveEnv({ folder: "/m" }, { env: {} }), { OLLAMA_MODELS: "/m", OLLAMA_NOPRUNE: "1" });
     assert.deepEqual(serveEnv({ folder: "/m" }, { homebrew: true, env: { OLLAMA_KV_CACHE_TYPE: "f16" } }), {
       OLLAMA_MODELS: "/m",
@@ -211,8 +213,8 @@ describe("the launcher", { skip: process.platform === "win32" }, () => {
   }
 
   it("starts Ollama on the folder, and stops it even if killed outright", async () => {
-    const { run, settings } = setUp({ choice: { folder: store(), external: false } });
     for (const signal of ["SIGTERM", "SIGKILL"]) {
+      const { run, settings } = setUp({ choice: { folder: store(), external: false } }); // anew: the first one's pid is gone
       const child = run();
       try {
         await until(() => settings() && child.output.includes("ENV "), child);
@@ -220,6 +222,7 @@ describe("the launcher", { skip: process.platform === "win32" }, () => {
         assert.match(OLLAMA_MODELS, /loam-models-/);
         assert.equal(OLLAMA_NOPRUNE, "1");
         assert.equal(envOf(child).LOAM_OLLAMA_STORAGE, "live");
+        assert.equal(alive(PID), true, "Ollama runs");
         await end(child, signal);
         await until(() => !alive(PID), child);
       } finally {

@@ -10,7 +10,8 @@ const OWN: ModelStorage = {
   applies: "live",
   folder: null,
   external: false,
-  defaultFolder: "/home/me/.ollama/models",
+  ownFolder: "/home/me/.ollama/models",
+  ownFromEnv: false,
   problem: null,
   freeBytes: 40 * GB,
   disks: [{ name: "Pocket", path: "/Volumes/Pocket", freeBytes: 900 * GB }],
@@ -50,6 +51,19 @@ test("models are on this computer until another disk is chosen, and can come bac
   expect(state.asked).toEqual(["/Volumes/Pocket", null]);
 });
 
+test("with Homebrew the choice counts from the next start, and until then the page says what is in use", async ({ page }) => {
+  const own: ModelStorage = { ...OWN, applies: "restart" };
+  const { section } = await play(page, own, (folder) => (folder ? { ...own, folder: ON_DISK.folder, external: true } : own));
+  await section.getByRole("button", { name: "Choose another folder" }).click();
+  await section.getByRole("button", { name: /^Pocket/ }).click();
+  await expect(section.getByText(/Quit Loam and start it again to use/)).toContainText("/Volumes/Pocket/ollama-models");
+  await expect(section.getByText("On this computer")).toBeVisible();
+  await expect(section.getByText("On another disk")).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Stop Ollama to unplug the disk" })).toHaveCount(0);
+  await section.getByRole("button", { name: "Use this computer's models" }).click();
+  await expect(section.getByText(/Quit Loam and start it again/)).toHaveCount(0);
+});
+
 test("a folder that can't be used is explained, and nothing changes", async ({ page }) => {
   const { section } = await play(page, { ...OWN, disks: [] }, () => "That folder doesn't exist. Is the disk connected?");
   await section.getByRole("button", { name: "Choose another folder" }).click();
@@ -70,7 +84,8 @@ test("a disk that isn't connected is said, with the way back", async ({ page }) 
 });
 
 test("where Loam doesn't start Ollama the choice isn't offered", async ({ page }) => {
-  const { section } = await play(page, { ...OWN, applies: "no" }, () => OWN);
+  const { section } = await play(page, { ...OWN, applies: "no", ownFolder: null, freeBytes: null }, () => OWN);
+  await expect(section.getByText("In Ollama's own folder")).toBeVisible();
   await expect(section.getByText(/Loam didn't start this Ollama/)).toBeVisible();
   await expect(section.getByRole("button")).toHaveCount(0);
 });

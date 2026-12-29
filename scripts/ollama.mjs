@@ -170,6 +170,8 @@ export async function createOllama({ url, disabled, log, isUp: up = isUp }) {
   let keeper = null; // the process that runs `ollama serve`
   let watch = null; // brew mode: the process that stops the service if this one is killed outright
   let control = null; // { server, dir, path }: how the app asks for a start or a stop
+  // Is `ollama serve` run in place of Homebrew's service, for the sake of the folder?
+  const replacing = folder && mode === "serve" && !forced && brew && isHomebrewUrl(url);
   let done = false; // stopped for good: the launcher is exiting
 
   const brewService = (action, stdio = "inherit") => spawnSync("brew", ["services", action, "ollama"], { stdio }).status === 0;
@@ -189,7 +191,7 @@ export async function createOllama({ url, disabled, log, isUp: up = isUp }) {
     const u = new URL(url);
     // Ollama binds where OLLAMA_HOST says: the address the app uses, which is on this machine.
     const host = `${u.hostname === "localhost" ? "127.0.0.1" : u.hostname}:${u.port || (u.protocol === "https:" ? "443" : "80")}`;
-    const child = spawn(process.execPath, [KEEPER, bin], { stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, ...serveEnv(choice, { homebrew: brew }), OLLAMA_HOST: host } });
+    const child = spawn(process.execPath, [KEEPER, bin], { stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, ...serveEnv(choice, { homebrew: replacing }), OLLAMA_HOST: host } });
     child.stdin.on("error", () => {});
     child.on("error", () => {});
     child.on("exit", () => {
@@ -256,7 +258,7 @@ export async function createOllama({ url, disabled, log, isUp: up = isUp }) {
   }
 
   async function start() {
-    if (folder && mode === "serve" && !forced && brew && isHomebrewUrl(url)) await replaceService();
+    if (replacing) await replaceService();
     if (folder && mode !== "serve" && mode !== "none") log("The folder you chose for the models isn't used: this Ollama isn't started by Loam. Quit it and start Loam again.");
     if (mode === "brew") {
       await earlierWatchers({ onWait: () => log("Waiting for the Ollama of the previous session to stop…") });

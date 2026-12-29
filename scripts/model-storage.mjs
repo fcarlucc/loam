@@ -25,8 +25,8 @@ export function dataDir(env = process.env, platform = process.platform, home = o
   return path.posix.join(base, "loam");
 }
 
-// Where Ollama keeps models unless told otherwise.
-export const defaultFolder = (env = process.env, home = os.homedir()) => env.OLLAMA_MODELS || path.join(home, ".ollama", "models");
+// Where an Ollama run by this user keeps models unless told otherwise.
+export const homeFolder = (home = os.homedir()) => path.join(home, ".ollama", "models");
 
 // The choice: { folder, external }, or null for "Ollama's own folder". `external` is whether the folder was on
 // another disk than the user's home when it was chosen (see folderState). A file that can't be made sense of
@@ -147,15 +147,13 @@ export function listDisks({ roots = diskFolders(), home = os.homedir(), device =
   return disks;
 }
 
-// What `ollama serve` is started with for the chosen folder. Ollama's clean-up at startup is turned off there: it
-// deletes the files no model refers to, which is what a copy still under way looks like. Deleting a model from
-// the app still frees its space. `homebrew`: Ollama is Homebrew's, whose service (not used here, it can't be
-// given a folder) sets the two options that make long chats take less memory.
+// What `ollama serve` is started with. In a chosen folder Ollama's clean-up is turned off: at startup it deletes the
+// files no model refers to, which is what a copy still under way looks like. The same setting makes it keep the old
+// files of a model that is updated; deleting a model from the app still frees its space. `homebrew`: this runs in
+// place of Homebrew's service, which sets the two options that make long chats take less memory.
 export function serveEnv(choice, { homebrew = false, env = process.env } = {}) {
-  if (!choice) return {};
   return {
     ...(homebrew ? { OLLAMA_FLASH_ATTENTION: env.OLLAMA_FLASH_ATTENTION ?? "1", OLLAMA_KV_CACHE_TYPE: env.OLLAMA_KV_CACHE_TYPE ?? "q8_0" } : {}),
-    OLLAMA_MODELS: choice.folder,
-    OLLAMA_NOPRUNE: env.OLLAMA_NOPRUNE ?? "1",
+    ...(choice ? { OLLAMA_MODELS: choice.folder, OLLAMA_NOPRUNE: env.OLLAMA_NOPRUNE ?? "1" } : {}),
   };
 }

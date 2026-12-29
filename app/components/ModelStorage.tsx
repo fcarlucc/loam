@@ -66,6 +66,8 @@ export function ModelStorageSection({ running, onChanged }: { running: boolean; 
   if (!storage) return null;
   const { applies, folder, problem, disks } = storage;
   const custom = folder !== null || problem !== null;
+  const inUse = custom && applies === "live"; // chosen, and not only for the next start
+  const shown = inUse ? folder : storage.ownFolder;
 
   return (
     <section aria-labelledby="storage-title" className="flex flex-col gap-2">
@@ -74,29 +76,45 @@ export function ModelStorageSection({ running, onChanged }: { running: boolean; 
         {storage.freeBytes !== null && <span className="normal-case tracking-normal">{formatBytes(storage.freeBytes)} free</span>}
       </h3>
       <div className="rounded-xl border border-border px-3 py-2.5">
-        <p className="text-sm">{!custom ? "On this computer" : storage.external ? "On another disk" : "In a folder you chose"}</p>
-        {(folder || !custom) && <p className="break-all font-mono text-xs text-muted">{folder ?? storage.defaultFolder}</p>}
+        <p className="text-sm">
+          {inUse
+            ? storage.external
+              ? "On another disk"
+              : "In a folder you chose"
+            : applies === "no"
+              ? "In Ollama's own folder"
+              : storage.ownFromEnv
+                ? "In the folder set with OLLAMA_MODELS"
+                : "On this computer"}
+        </p>
+        {shown && <p className="break-all font-mono text-xs text-muted">{shown}</p>}
         {problem && (
           <p role="alert" className="mt-2 text-xs text-danger">
             {problem}
           </p>
         )}
-        {custom && applies === "restart" && <p className="mt-2 text-xs">Quit Loam and start it again to use this folder.</p>}
-        {!custom && applies === "restart" && <p className="mt-2 text-xs text-muted">You can choose another folder: it is used once Loam is started again.</p>}
+        {applies === "restart" &&
+          (custom ? (
+            <p className="mt-2 break-words text-xs">
+              Quit Loam and start it again to use {folder ? <span className="break-all font-mono">{folder}</span> : "the folder you chose"}. Downloads wait until then.
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-muted">You can choose another folder: it is used once Loam is started again.</p>
+          ))}
         {applies === "no" && (
           <p className="mt-2 text-xs text-muted">
-            {custom ? "This folder isn't used now" : "Another folder can't be chosen now"}: Loam didn&apos;t start this Ollama. Quit Ollama and start Loam again, or
-            change the folder in Ollama&apos;s own settings.
+            {custom ? "The folder you chose isn't used now" : "Another folder can't be chosen now"}: Loam didn&apos;t start this Ollama. Quit Ollama and start Loam again,
+            or change the folder in Ollama&apos;s own settings.
           </p>
         )}
         {stopped && !running && <p className="mt-2 text-xs">Ollama is stopped. Eject the disk from your system before you unplug it.</p>}
         <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
-          {applies === "live" && custom && (problem || stopped) && !running && (
+          {inUse && (problem || stopped) && !running && (
             <button onClick={() => void start()} disabled={busy !== null} className={buttonClass}>
               {busy === "start" ? "Starting…" : problem ? "Try again" : "Start Ollama"}
             </button>
           )}
-          {applies === "live" && storage.external && running && (
+          {inUse && storage.external && running && (
             <button onClick={() => void stop()} disabled={busy !== null} className={buttonClass}>
               {busy === "stop" ? "Stopping…" : "Stop Ollama to unplug the disk"}
             </button>
@@ -108,7 +126,7 @@ export function ModelStorageSection({ running, onChanged }: { running: boolean; 
           )}
           {custom && (
             <button onClick={() => void choose(null)} disabled={busy !== null} className={buttonClass}>
-              {busy === "own" ? "Changing…" : "Use this computer's models"}
+              {busy === "own" ? "Changing…" : storage.ownFromEnv || applies === "no" ? "Forget the folder" : "Use this computer's models"}
             </button>
           )}
         </div>

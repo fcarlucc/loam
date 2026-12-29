@@ -226,6 +226,8 @@ choose it there too, and the same models are ready. Your chats stay on the compu
   called `ollama-models` on the disk, with Loam closed, and then choose the disk.
 - If the disk isn't connected, Ollama isn't started and Loam says so: connect it and try again, or go back to this
   computer's models. Stop Ollama before you unplug the disk; there is a button for it.
+- On a folder you chose, Ollama's own clean-up is off, so that it can't delete a copy that isn't finished. Updating a
+  model there can leave its old files behind.
 - A model runs in the computer's memory, not on the disk: a disk saves space, and doesn't make a model faster.
 
 ## Data and configuration
