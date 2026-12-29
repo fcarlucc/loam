@@ -167,8 +167,8 @@ npm run dev:raw   # leaves Ollama alone: for the other engines, or an Ollama you
 Then open the address printed in the terminal (<http://localhost:3000>, or the next free port). For daily use,
 `npm run build && npm start` runs the faster production build on <http://127.0.0.1:3000>.
 
-Linux support is new and still experimental ([#26](https://github.com/fcarlucc/loam/issues/26)): the tests run there
-on every push, but it has seen few real machines yet. Reports are welcome.
+Linux support is new and still experimental: the tests run there on every push, but it has seen few real machines yet.
+Reports are welcome: [what to try, and where to write](docs/BETA.md).
 
 A one-command install from npm (`npx loam-ai`) is ready but **not on npm yet**: the command doesn't work today. How it
 will work, where your data is, how to back it up and how to move from a clone: [docs/INSTALL.md](docs/INSTALL.md).
@@ -243,18 +243,18 @@ copy of the app nothing is moved until the next start, and two copies starting a
 ## Roadmap
 
 Loam aims to be the place to discover, compare and use the AI models that run on your own computer. The
-[three principles](#three-principles) decide what gets built. Most of the first two rows is in the code already, and not
-yet in a release: the [changelog](CHANGELOG.md) lists it under "Unreleased".
+[three principles](#three-principles) decide what gets built.
 
-| Release | Focus |
-| --- | --- |
-| [v0.2 · Easy to adopt](https://github.com/fcarlucc/loam/milestone/1) | Linux next to macOS; any Ollama install; data in the system's folder for app data; one-command install; a first run that leads to the first conversation |
-| [v0.3 · Discover, compare, benchmark](https://github.com/fcarlucc/loam/milestone/2) | Model discovery for your hardware; a blind arena to vote between two hidden models; benchmarks that can be repeated and shared |
-| [v0.4 · Desktop, Windows and distribution](https://github.com/fcarlucc/loam/milestone/3) | A desktop app with a global shortcut; Windows; a download for each system |
-| [Later](https://github.com/fcarlucc/loam/milestone/4) | MCP tools with an approval step; projects; chat with your documents; prompt library; local voice input |
+| Step | | What is in it |
+| --- | --- | --- |
+| v0.2 · Easy to adopt | Released | Linux next to macOS; any Ollama install; every local engine in one place; a first run that leads to the first conversation; model discovery, the blind arena and benchmarks to share |
+| v0.3 · Your chats, your files | Released | PDFs; previews of pages, drawings, documents and tables; export and import; back up and restore; pinned chats |
+| [v0.4 · Desktop, Windows and distribution](https://github.com/fcarlucc/loam/milestone/3) | Next | A desktop app with a global shortcut; Windows; a download for each system |
+| [Later](https://github.com/fcarlucc/loam/milestone/4) | Not scheduled | MCP tools with an approval step; projects; chat with your documents; prompt library; local voice input |
+| v1.0 | When it is complete and well tested | Installed with [one command](https://github.com/fcarlucc/loam/issues/3), and tried on [real machines](https://github.com/fcarlucc/loam/issues/43), Linux and NVIDIA first |
 
-Progress is tracked in the [issues](https://github.com/fcarlucc/loam/issues). Windows may move earlier if people
-ask for it.
+What each release brought is in the [changelog](CHANGELOG.md). Progress is tracked in the
+[issues](https://github.com/fcarlucc/loam/issues). Windows may move earlier if people ask for it.
 
 ## Contributing
 

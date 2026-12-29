@@ -1,4 +1,4 @@
-# Testing Loam before the launch
+# Testing Loam on your computer
 
 Loam is written on one Mac. Its tests run on macOS and Linux at every change, but against a stand-in engine, and the
 reading of graphics cards is tested on sample output only. A few people running it on their own computers would tell
