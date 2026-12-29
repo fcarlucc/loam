@@ -6,6 +6,11 @@ things work.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+The first start updates the database, and Loam 0.2.0 can't open it afterwards. To be able to go back, follow
+[the steps to copy your data](docs/INSTALL.md) first, with Loam closed.
+
 ### Added
 
 - **Attach PDFs**: their text is taken out on your computer and goes to the model like a text file's. A scan has no text
@@ -100,6 +105,7 @@ First public release, for macOS with Ollama.
 - **Privacy**: a server that listens on this computer only, Host and Origin checks on every API route, no remote
   assets, no telemetry, all covered by tests that run on every push. See [SECURITY.md](SECURITY.md).
 
-[Unreleased]: https://github.com/fcarlucc/loam/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/fcarlucc/loam/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/fcarlucc/loam/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/fcarlucc/loam/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/fcarlucc/loam/releases/tag/v0.1.0
