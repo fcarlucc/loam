@@ -38,7 +38,7 @@ Loam is an app for the AI models that run on your own computer. It works with [O
 the box, and with LM Studio, llama.cpp, MLX or any other local server that speaks the OpenAI chat API: one place to
 choose a model that suits your machine, talk to it, and see how it compares with another.
 
-The name stands for **L**ocal **O**ffline **A**I **M**odels. Loam is also fertile soil: ground of your own, to grow things in.
+Loam is fertile soil: ground of your own, to grow things in. It is also **L**ocal, **O**pen **A**nd **M**ine.
 
 ## What you get
 
