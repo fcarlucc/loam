@@ -48,6 +48,13 @@ rmSync(scratch, { recursive: true, force: true });
 say("putting the package together");
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST, { recursive: true });
+// Code that reads a file Next can't tell apart from the project's makes it carry the whole folder, a database in data/
+// included: the build's warnings say which line does.
+const strays = readdirSync(join(ROOT, BUILD, "standalone")).filter((name) => ![BUILD, "node_modules", "package.json", "server.js"].includes(name));
+if (strays.length) {
+  console.error(`[pack] The build carries files of the project that the server doesn't need: ${strays.join(", ")}`);
+  process.exit(1);
+}
 cpSync(join(ROOT, BUILD, "standalone"), OUT, { recursive: true });
 // The pages' scripts and styles, and the files served as they are: the server expects them next to it.
 cpSync(join(ROOT, BUILD, "static"), join(OUT, BUILD, "static"), { recursive: true });

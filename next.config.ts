@@ -20,6 +20,8 @@ const contentSecurityPolicy = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+const IMAGE_LIBRARIES = ["node_modules/sharp/**/*", "node_modules/@img/**/*", "node_modules/@next/safe-image-optimization*/**/*"];
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   // The app optimizes no image, so the endpoint that does (/_next/image) is off: one thing less that can be called.
@@ -35,7 +37,7 @@ const nextConfig: NextConfig = {
   // only the files the server needs. The image libraries are left out: the app optimizes no image, and they are
   // 33 MB of code compiled for one system.
   ...(process.env.LOAM_STANDALONE
-    ? { output: "standalone" as const, outputFileTracingExcludes: { "/*": ["node_modules/sharp/**/*", "node_modules/@img/**/*", "node_modules/@next/safe-image-optimization*/**/*"] } }
+    ? { output: "standalone" as const, outputFileTracingExcludes: { "/*": IMAGE_LIBRARIES, "next-server": IMAGE_LIBRARIES } }
     : {}),
 };
 
