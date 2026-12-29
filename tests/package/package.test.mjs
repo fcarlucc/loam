@@ -81,6 +81,8 @@ describe("the npm package", () => {
     const carried = readdirSync(join(prefix, "node_modules", "loam-ai", "node_modules"));
     assert.ok(carried.includes("next") && carried.includes("react"), "the build's own modules come with it");
     assert.ok(!carried.includes("sharp") && !carried.includes("@img"), "no library compiled for one system");
+    const fromNext = join(prefix, "node_modules", "loam-ai", "node_modules", "@next");
+    assert.ok(!existsSync(fromNext) || !readdirSync(fromNext).some((name) => name.startsWith("safe-image-optimization")), "nor the one Next brings");
     // No package it carries may run a script or ask for more at install time.
     for (const name of ["next", "react", "react-dom"]) {
       const manifest = JSON.parse(readFileSync(join(prefix, "node_modules", "loam-ai", "node_modules", name, "package.json"), "utf8"));

@@ -41,19 +41,20 @@ function nvidiaGpu(): Promise<GpuInfo | null> {
   });
 }
 
-// Linux lists graphics cards under /sys/class/drm; AMD's driver says how much memory each one has.
+// Linux lists graphics cards under /sys/class/drm; AMD's driver says how much memory each one has. The comments in the
+// calls tell the build that these are no files of the project: without them it would carry the whole folder along.
 export async function sysfsGpu(root = "/sys/class/drm"): Promise<GpuInfo | null> {
   let entries: string[];
   try {
-    entries = await readdir(root);
+    entries = await readdir(/* turbopackIgnore: true */ root);
   } catch {
     return null;
   }
   const cards: GpuInfo[] = [];
   for (const entry of entries.filter((e) => /^card\d+$/.test(e))) {
     try {
-      const memoryBytes = Number((await readFile(join(root, entry, "device", "mem_info_vram_total"), "utf8")).trim());
-      const vendor = (await readFile(join(root, entry, "device", "vendor"), "utf8").catch(() => "")).trim().toLowerCase();
+      const memoryBytes = Number((await readFile(/* turbopackIgnore: true */ join(root, entry, "device", "mem_info_vram_total"), "utf8")).trim());
+      const vendor = (await readFile(/* turbopackIgnore: true */ join(root, entry, "device", "vendor"), "utf8").catch(() => "")).trim().toLowerCase();
       if (Number.isFinite(memoryBytes)) cards.push({ name: vendor === "0x1002" ? "AMD graphics card" : "Graphics card", memoryBytes });
     } catch {}
   }
