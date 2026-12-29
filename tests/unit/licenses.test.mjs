@@ -71,6 +71,11 @@ describe("the licenses of what the package carries", () => {
     assert.deepEqual(check([{ name: "plain", version: "2.0.0" }], none).problems, ["plain 2.0.0: no license named", "plain 2.0.0: no license text"]);
   });
 
+  it("code copied in is recognized with its comments dropped too", () => {
+    const { dir: path } = pkg("minified", { "index.js": 'var a=__commonJS({"../../node_modules/.pnpm/undici@6.21.0/node_modules/undici/lib/global.js"(e,A){}});b("node_modules/other/x.js")' });
+    assert.deepEqual(copiedInto(path), [{ name: "undici", version: "6.21.0" }]);
+  });
+
   it("a text nobody has looked at, among those a package carries, stops the packing", () => {
     const { dir: path } = pkg("reader", { LICENSE_KNOWN: MIT, LICENSE_NEW: MIT });
     const { problems } = check(carriedBy("reader", path, { folder: ".", files: { LICENSE_KNOWN: ["Known", "MIT"] } }), none);

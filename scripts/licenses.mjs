@@ -149,12 +149,13 @@ function mergedIntoNext(next, carriedNext) {
 
 // The packages whose code was copied into the files of the one in `dir` when that was built: esbuild leaves a
 // comment above each piece, "// ../node_modules/.pnpm/langium@4.4.0/node_modules/langium/lib/syntax-tree.js".
+// Where the comments were dropped, the older kind of module still has its path: __commonJS({"../node_modules/…/x.js"(…
 export function copiedInto(dir) {
   const found = new Map();
   for (const file of existsSync(dir) ? readdirSync(dir, { recursive: true }) : []) {
     // Its own node_modules has packages with an entry of their own.
     if (!/\.[cm]?js$/.test(file) || /(^|[/\\])node_modules[/\\]/.test(file) || !statSync(join(dir, file)).isFile()) continue;
-    const comments = readFileSync(join(dir, file), "utf8").matchAll(/^\/\/ (?:\.\.\/)*node_modules\/(?:\.pnpm\/([^/\s]+)\/node_modules\/)?((?:@[^/\s]+\/)?[^/\s]+)\//gm);
+    const comments = readFileSync(join(dir, file), "utf8").matchAll(/(?:^\/\/ |\{")(?:\.\.\/)*node_modules\/(?:\.pnpm\/([^/\s]+)\/node_modules\/)?((?:@[^/\s]+\/)?[^/\s]+)\//gm);
     for (const [, folder, name] of comments) found.set(name, /[^@]@(\d[^_(]*)/.exec(folder ?? "")?.[1] ?? found.get(name) ?? "");
   }
   return [...found].map(([name, version]) => ({ name, version }));
