@@ -112,8 +112,8 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 **Chat**
 - A guide on the first run: it finds what is missing (an engine, a model) and leads to the first reply
 - Streaming replies with Markdown and syntax-highlighted code; stop, regenerate, retry
-- Web pages and SVG drawings in a reply run next to the chat, in a box kept from the internet and from your chats,
-  and are saved as a file
+- Web pages, SVG drawings, Markdown documents and CSV tables in a reply open next to the chat, and are saved as a file.
+  Pages run in a box kept from the internet and from your chats
 - Math formulas (LaTeX) and Mermaid diagrams, drawn inside the app
 - Edit a sent message or regenerate a reply: every version is kept, switch between them with ◀ 2/3 ▶
 - Regenerate a reply with another model, from any engine, to compare: the new version says which model wrote it
@@ -249,7 +249,7 @@ yet in a release: the [changelog](CHANGELOG.md) lists it under "Unreleased".
 | [v0.2 · Easy to adopt](https://github.com/fcarlucc/loam/milestone/1) | Linux next to macOS; any Ollama install; data in the system's folder for app data; one-command install; a first run that leads to the first conversation |
 | [v0.3 · Discover, compare, benchmark](https://github.com/fcarlucc/loam/milestone/2) | Model discovery for your hardware; a blind arena to vote between two hidden models; benchmarks that can be repeated and shared |
 | [v0.4 · Desktop, Windows and distribution](https://github.com/fcarlucc/loam/milestone/3) | A desktop app with a global shortcut; Windows; a download for each system |
-| [Later](https://github.com/fcarlucc/loam/milestone/4) | MCP tools with an approval step; projects; chat with your documents; more kinds of artifacts; prompt library; local voice input |
+| [Later](https://github.com/fcarlucc/loam/milestone/4) | MCP tools with an approval step; projects; chat with your documents; prompt library; local voice input |
 
 Progress is tracked in the [issues](https://github.com/fcarlucc/loam/issues). Windows may move earlier if people
 ask for it.

@@ -21,6 +21,7 @@ enforced, and how to report a problem.
 - **A preview runs in a box.** A page a model wrote runs only when you press Preview, in a sandboxed frame with an origin of
   its own: it can't read the app, its API or its storage, open windows, or go to another address, and a Content Security
   Policy of its own refuses every request (see the limits below for what isn't a request). Browser tests try each way out.
+  Markdown and CSV need no box: they are shown as text, like the replies, and nothing in them runs.
 - **Deleted means deleted.** Deleting a chat also wipes its text from the database files (SQLite `secure_delete`).
 - **A backup is yours to keep safe.** The file isn't encrypted, and neither is the copy a restore keeps of what it
   replaces, in `backups/` inside the data folder: deleting a chat doesn't reach either. A file to restore is checked
@@ -54,6 +55,8 @@ math and diagrams point elsewhere. The tests run on every push (see the CI badge
   send out what is in the page itself, never your chats.
 - A page saved as a file keeps the policy that refuses requests, but once you open it, it is a page in your browser like
   any other: a link or a script in it can take you to another address. Open what you would trust.
+- A CSV is saved as the model wrote it. A spreadsheet may take a cell that starts with `=` for a formula: look at a table
+  before you let the spreadsheet update links or run anything.
 - Ollama's own API (port 11434) also listens on the loopback only, but by default Ollama lets any page served from
   `localhost` call it directly (`OLLAMA_ORIGINS`). Another local web app could use your models; this app can't change
   that. The same goes for the other engines' servers: how they are exposed is up to them.

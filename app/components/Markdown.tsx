@@ -6,9 +6,9 @@ import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import type { Options as KatexOptions } from "rehype-katex";
 import remarkGfm from "remark-gfm";
-import { artifactOf } from "@/lib/artifact";
+import { type Artifact, artifactOf, isFramed } from "@/lib/artifact";
 import { preprocessMath } from "@/lib/math";
-import { ArtifactPreview, saveArtifact } from "./ArtifactPanel";
+import { ArtifactPreview, saveArtifact } from "./artifact-preview";
 import { CopyButton } from "./CopyButton";
 import { DownloadIcon, PlayIcon } from "./icons";
 import { MermaidBlock } from "./Mermaid";
@@ -62,6 +62,8 @@ function languageOf(code: Element | undefined) {
   return classes.find((c) => c.startsWith("language-"))?.slice(9) ?? "";
 }
 
+const FILE: Record<Artifact["kind"], string> = { html: "an HTML", svg: "an SVG", markdown: "a Markdown", csv: "a CSV", tsv: "a TSV" };
+
 const blockButton = "flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted transition-colors hover:text-fg";
 
 function CodeBlock({ node, children }: { node?: Element; children?: ReactNode }) {
@@ -88,11 +90,11 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
         <div className="flex items-center gap-1">
           {preview && artifact && (
             <>
-              <button onClick={() => preview(artifact)} title="Run it next to the chat, kept from the internet and from your chats" className={blockButton}>
+              <button onClick={() => preview(artifact)} title={isFramed(artifact) ? "Run it next to the chat, kept from the internet and from your chats" : "Show it next to the chat"} className={blockButton}>
                 <PlayIcon width={14} height={14} />
                 Preview
               </button>
-              <button onClick={() => saveArtifact(artifact)} title={`Save as an ${artifact.kind.toUpperCase()} file`} className={blockButton}>
+              <button onClick={() => saveArtifact(artifact)} title={`Save as ${FILE[artifact.kind]} file`} className={blockButton}>
                 <DownloadIcon width={14} height={14} />
                 Save
               </button>

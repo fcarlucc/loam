@@ -2,11 +2,16 @@
 // what the policy says is in tests/ui/artifact.spec.ts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { artifactDocument, artifactName, artifactOf, artifactPolicy, asksElsewhere, previewSandbox } from "../../lib/artifact.ts";
+import { artifactDocument, artifactName, artifactOf, artifactPolicy, asksElsewhere, isFramed, previewSandbox } from "../../lib/artifact.ts";
 
 const SVG = '<svg viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
 
-it("a page or a drawing can be previewed, and nothing else", () => {
+it("a page, a drawing, a document or a table can be previewed, and nothing else", () => {
+  for (const [language, kind] of [["markdown", "markdown"], ["md", "markdown"], ["csv", "csv"], ["TSV", "tsv"]]) {
+    assert.deepEqual(artifactOf(language, "a,b"), { kind, code: "a,b" });
+    assert.equal(artifactOf(language, " \n"), null);
+    assert.equal(isFramed({ kind, code: "" }), false);
+  }
   for (const language of ["html", "HTML", "htm"]) assert.equal(artifactOf(language, "<p>hi")?.kind, "html");
   for (const language of ["svg", "xml", ""]) assert.equal(artifactOf(language, SVG)?.kind, "svg");
   assert.equal(artifactOf("xml", `<?xml version="1.0"?>\n<!-- a square -->\n${SVG}`)?.kind, "svg");
@@ -92,4 +97,8 @@ it("the file is named after the page's title, with nothing a path could be made 
   assert.equal(name("  "), "page.html");
   assert.equal(name("x".repeat(200)), `${"x".repeat(60)}.html`);
   assert.equal(artifactName({ kind: "svg", code: SVG }), "drawing.svg");
+  assert.equal(artifactName({ kind: "markdown", code: "Intro\n\n# Trip to **Rome**\n\n# Other" }), "trip-to-rome.md");
+  assert.equal(artifactName({ kind: "markdown", code: "no title\n## Part" }), "document.md");
+  assert.equal(artifactName({ kind: "csv", code: "<title>x</title>" }), "table.csv");
+  assert.equal(artifactName({ kind: "tsv", code: "a\tb" }), "table.tsv");
 });
