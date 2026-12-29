@@ -74,10 +74,10 @@ function bar(x: number, y: number, width: number, height: number, m: CardModel, 
   return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="3" fill="${c.track}"/><rect x="${x}" y="${y}" width="${Math.max(3, at(median) - x)}" height="${height}" rx="3" fill="${fill}"/>${range}`;
 }
 
-// The Layers icon (docs/brand/icon.svg) and the name.
+// The icon (docs/brand/icon.svg) and the name.
 const brand = (c: Colors) => `<g transform="translate(${LEFT} 48) scale(${56 / 1024})">
 <rect width="1024" height="1024" rx="230" fill="url(#tile)"/>
-<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="98"><path d="M543,233V487H797" stroke="#bf3229"/><path d="M403,233V627H797" stroke="#e4443a"/><path d="M263,233V767H797" stroke="url(#top)"/></g></g>
+<path d="M250 262a56 56 0 0 1 56-56h88a56 56 0 0 1 56 56v202a146 146 0 0 0 146 146h122a56 56 0 0 1 56 56v98a56 56 0 0 1-56 56H306a56 56 0 0 1-56-56z" fill="url(#ember)"/><circle cx="662" cy="354" r="112" fill="url(#seed)"/></g>
 ${text(LEFT + 72, 87, "Loam", { size: 32, weight: 600, fill: c.fg, spacing: -0.6 })}`;
 
 // Top right: the computer, if the user shares it, and the engine, if it is one for all. A computer with a long name
@@ -196,8 +196,9 @@ export function cardSvg(data: CardData, { theme, fontCss = "" }: { theme: CardTh
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
 <defs><style>${fontCss}
 text,.sans{font-family:"Geist",sans-serif}.mono{font-family:"Geist Mono",monospace}</style>
-<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26272b"/><stop offset="1" stop-color="#0b0b0d"/></linearGradient>
-<linearGradient id="top" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="820"><stop offset="0" stop-color="#ff7d6e"/><stop offset="1" stop-color="#f4483d"/></linearGradient></defs>
+<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2b2f"/><stop offset="1" stop-color="#060607"/></linearGradient>
+<linearGradient id="ember" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a4f"/><stop offset="1" stop-color="#bf1a1f"/></linearGradient>
+<linearGradient id="seed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3a4ad"/><stop offset="1" stop-color="#74757e"/></linearGradient></defs>
 <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="${c.bg}"/>
 ${brand(c)}
 ${context(data, c)}

@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26272b"/><stop offset="1" stop-color="#0b0b0d"/></linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2b2f"/><stop offset="1" stop-color="#060607"/></linearGradient>
+    <linearGradient id="ember" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6156"/><stop offset="1" stop-color="#d3262a"/></linearGradient>
   </defs>
-  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="150">
-    <path d="M532,262 V508 H770" stroke="#d63d33"/>
-    <path d="M288,262 V752 H770" stroke="#ff6f61"/>
-  </g>
+  <rect width="1024" height="1024" rx="230" fill="url(#tile)"/>
+  <path d="M192 192a64 64 0 0 1 64-64h128a64 64 0 0 1 64 64v256a128 128 0 0 0 128 128h192a64 64 0 0 1 64 64v192a64 64 0 0 1-64 64H256a64 64 0 0 1-64-64z" fill="url(#ember)"/>
+  <circle cx="704" cy="320" r="136" fill="#b4b5bd"/>
 </svg>

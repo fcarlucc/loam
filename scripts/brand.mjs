@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Makes every picture of the brand from its two drawings, so that none is edited by hand:
 //
-//   docs/brand/icon.svg         the icon: the letter L in three layers of ground
-//   docs/brand/icon-small.svg   the same in two thicker layers, for 16 and 24 pixels, where three would blur
+//   docs/brand/icon.svg         the icon: the letter L, and a seed in the ground it makes
+//   docs/brand/icon-small.svg   the same, larger and with a lighter seed, for 16 and 24 pixels
 //
 //   npm run brand
 //
@@ -21,7 +21,7 @@ const at = (...parts) => join(ROOT, ...parts);
 const full = readFileSync(at("docs/brand/icon.svg"));
 const small = readFileSync(at("docs/brand/icon-small.svg"));
 
-// The icon at `size` pixels: the two-layer drawing up to 24, the three-layer one above.
+// The icon at `size` pixels: the small drawing up to 24, the full one above.
 const png = (size) => sharp(size <= 24 ? small : full, { density: Math.max(72, (72 * size) / 1024) }).resize(size, size).png().toBuffer();
 
 // An .ico file holding these sizes (each one a PNG, which every system from Windows Vista on reads).

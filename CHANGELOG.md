@@ -25,6 +25,10 @@ The first start updates the database, and Loam 0.2.0 can't open it afterwards. T
   is checked, and shows what it holds, before it replaces anything, and what it replaces is kept.
 - **Pin a chat** to keep it at the top of the list, from its row or the command palette.
 
+### Changed
+
+- **A new icon**: the letter L, with a seed in the ground it makes.
+
 ### Fixed
 
 - **Ctrl+C pressed twice** no longer interrupts the stopping of Ollama, or the unloading of its models. Loam also says
