@@ -132,6 +132,20 @@ export function ollamaSuite(env) {
       assert.equal((await env.api.json("/api/ollama/status")).data.running, true);
     });
 
+    it("a folder for the models can't be chosen for an Ollama that Loam doesn't start", async () => {
+      // Choosing one is covered by lifecycle.test.mjs and tests/unit/model-storage.test.mjs.
+      const { status, data } = await env.api.json("/api/ollama/storage");
+      assert.equal(status, 200);
+      assert.equal(data.applies, "no");
+      assert.equal(data.folder, null);
+      assert.equal(data.problem, null);
+      const put = (body) => env.api.json("/api/ollama/storage", { method: "PUT", body });
+      assert.equal((await put({ folder: "/tmp" })).status, 409);
+      assert.equal((await put({ folder: 3 })).status, 400);
+      assert.equal((await put({})).status, 400);
+      assert.equal((await put({ folder: null })).status, 200, "going back to this computer's models always works");
+    });
+
     it("the power switch accepts only start and stop", async () => {
       // Starting and stopping the real service is covered by lifecycle.test.mjs.
       assert.equal((await env.api.json("/api/ollama/power", { method: "POST", body: { action: "restart" } })).status, 400);
