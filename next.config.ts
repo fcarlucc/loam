@@ -24,6 +24,9 @@ const IMAGE_LIBRARIES = ["node_modules/sharp/**/*", "node_modules/@img/**/*", "n
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Next would ask the npm registry for its own security advisories at every start from the source, and add a note
+  // about it to AGENTS.md. Loam makes no request of its own: `npm audit` tells the same, when someone asks.
+  experimental: { agentUpgrade: false },
   // The app optimizes no image, so the endpoint that does (/_next/image) is off: one thing less that can be called.
   images: { unoptimized: true },
   async headers() {

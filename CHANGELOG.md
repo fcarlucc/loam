@@ -6,6 +6,11 @@ things work.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+The first start updates the database, and Loam 0.2.0 can't open it afterwards. To be able to go back, follow
+[the steps to copy your data](docs/INSTALL.md) first, with Loam closed.
+
 ### Added
 
 - **Attach PDFs**: their text is taken out on your computer and goes to the model like a text file's. A scan has no text
@@ -20,6 +25,10 @@ things work.
   is checked, and shows what it holds, before it replaces anything, and what it replaces is kept.
 - **Pin a chat** to keep it at the top of the list, from its row or the command palette.
 
+### Changed
+
+- **A new icon**: the letter L, with a seed in the ground it makes.
+
 ### Fixed
 
 - **Ctrl+C pressed twice** no longer interrupts the stopping of Ollama, or the unloading of its models. Loam also says
@@ -30,6 +39,8 @@ things work.
 
 - Next.js 16.5.3 and newer versions of the libraries that had known vulnerabilities. Next's image service, which Loam
   never used, is now off.
+- Started from the source, Loam no longer lets Next.js ask the npm registry for its own new versions and security
+  advisories.
 
 ## [0.2.0] - 2026-12-25
 
@@ -100,6 +111,7 @@ First public release, for macOS with Ollama.
 - **Privacy**: a server that listens on this computer only, Host and Origin checks on every API route, no remote
   assets, no telemetry, all covered by tests that run on every push. See [SECURITY.md](SECURITY.md).
 
-[Unreleased]: https://github.com/fcarlucc/loam/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/fcarlucc/loam/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/fcarlucc/loam/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/fcarlucc/loam/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/fcarlucc/loam/releases/tag/v0.1.0

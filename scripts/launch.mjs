@@ -19,6 +19,10 @@ export const log = (msg) => {
 
 const PARENT_WATCH = fileURLToPath(new URL("./parent-watch.mjs", import.meta.url));
 
+// The dev server asks the npm registry for the latest version of Next once a page is open, and has no setting against it.
+// It takes the registry's address from here: this one is refused by `fetch` itself, before any connection.
+export const NO_VERSION_CHECK = { npm_config_registry: "http://127.0.0.1:9/" };
+
 // Starts Ollama (unless `noOllama`), then the app's server, `node <args>` with `options`, and ties their ends
 // together. `server(env)` returns those two, once Ollama is up.
 //
