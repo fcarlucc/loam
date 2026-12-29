@@ -6,8 +6,11 @@ import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import type { Options as KatexOptions } from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import { artifactOf } from "@/lib/artifact";
 import { preprocessMath } from "@/lib/math";
+import { ArtifactPreview, saveArtifact } from "./ArtifactPanel";
 import { CopyButton } from "./CopyButton";
+import { DownloadIcon, PlayIcon } from "./icons";
 import { MermaidBlock } from "./Mermaid";
 
 // A formula KaTeX can't read shows as its source (rehype-katex retries with throwOnError: false).
@@ -59,26 +62,44 @@ function languageOf(code: Element | undefined) {
   return classes.find((c) => c.startsWith("language-"))?.slice(9) ?? "";
 }
 
+const blockButton = "flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted transition-colors hover:text-fg";
+
 function CodeBlock({ node, children }: { node?: Element; children?: ReactNode }) {
   const source = useContext(Source);
+  const preview = useContext(ArtifactPreview);
   const code = node?.children.find((c): c is Element => c.type === "element" && c.tagName === "code");
   const text = code ? toText(code).replace(/\n$/, "") : "";
   const language = languageOf(code);
+  // A block still streaming in has no closing fence yet: it runs to the end of the reply.
+  const end = node?.position?.end.offset;
+  const complete = end !== undefined && /\n[ \t>]*(`{3,}|~{3,})[ \t]*$/.test(source.slice(0, end));
   if (language === "mermaid") {
-    // A block still streaming in has no closing fence yet: it runs to the end of the reply.
-    const end = node?.position?.end.offset;
-    const complete = end !== undefined && /\n[ \t>]*(`{3,}|~{3,})[ \t]*$/.test(source.slice(0, end));
     return (
       <MermaidBlock code={text} complete={complete}>
         {children}
       </MermaidBlock>
     );
   }
+  const artifact = preview && complete ? artifactOf(language, text) : null;
   return (
     <div className="code-block">
       <div className="code-block-header">
         <span className="font-mono">{language || "text"}</span>
-        <CopyButton text={text} label="Copy code" />
+        <div className="flex items-center gap-1">
+          {preview && artifact && (
+            <>
+              <button onClick={() => preview(artifact)} title="Run it next to the chat, kept from the internet and from your chats" className={blockButton}>
+                <PlayIcon width={14} height={14} />
+                Preview
+              </button>
+              <button onClick={() => saveArtifact(artifact)} title={`Save as an ${artifact.kind.toUpperCase()} file`} className={blockButton}>
+                <DownloadIcon width={14} height={14} />
+                Save
+              </button>
+            </>
+          )}
+          <CopyButton text={text} label="Copy code" />
+        </div>
       </div>
       {/* Reachable from the keyboard, so that a long line can be scrolled with the arrows. */}
       <pre tabIndex={0}>{children}</pre>

@@ -18,7 +18,13 @@ enforced, and how to report a problem.
   styles that point elsewhere before it is shown, and the page's Content Security Policy makes the browser refuse
   anything from anywhere but the app (images, fonts, styles, media, fetches, frames, workers), whatever a reply
   contains.
+- **A preview runs in a box.** A page a model wrote runs only when you press Preview, in a sandboxed frame with an origin of
+  its own: it can't read the app, its API or its storage, open windows, or go to another address, and a Content Security
+  Policy of its own refuses every request (see the limits below for what isn't a request). Browser tests try each way out.
 - **Deleted means deleted.** Deleting a chat also wipes its text from the database files (SQLite `secure_delete`).
+- **A backup is yours to keep safe.** The file isn't encrypted, and neither is the copy a restore keeps of what it
+  replaces, in `backups/` inside the data folder: deleting a chat doesn't reach either. A file to restore is checked
+  before anything changes, and an engine it brings still follows the rule on other machines below.
 - **Temporary chats leave no trace.** A temporary chat is never written to the database: the page holds it in memory
   and it is gone once you leave it. Its notifications don't quote it.
 - **Comparisons aren't kept.** Questions and answers of a comparison are saved only if you go on with one as a chat. Votes
@@ -43,6 +49,11 @@ math and diagrams point elsewhere. The tests run on every push (see the CI badge
 
 ## Known limits
 
+- In a preview, browsers may not refuse by policy a direct connection to another computer (WebRTC) or one opened ahead of
+  time (`preconnect`). Loam takes away what makes them, but a page written on purpose might get around it: it could then
+  send out what is in the page itself, never your chats.
+- A page saved as a file keeps the policy that refuses requests, but once you open it, it is a page in your browser like
+  any other: a link or a script in it can take you to another address. Open what you would trust.
 - Ollama's own API (port 11434) also listens on the loopback only, but by default Ollama lets any page served from
   `localhost` call it directly (`OLLAMA_ORIGINS`). Another local web app could use your models; this app can't change
   that. The same goes for the other engines' servers: how they are exposed is up to them.

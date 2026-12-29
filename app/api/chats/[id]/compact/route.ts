@@ -1,7 +1,7 @@
 import { inlineFiles } from "@/lib/attachments";
 import { isModelId } from "@/lib/catalog";
 import { chunkBudget, chunks, compactionRange, summaryPrompt } from "@/lib/compact";
-import { attachmentContents, getChat, getKeepAlive, getMessage, getPath, setSummary } from "@/lib/db";
+import { attachmentContents, getChat, getKeepAlive, getMessage, getPath, restoreCount, setSummary } from "@/lib/db";
 import { acceptsModel, engineFailure, type ModelMessage, resolveEngine } from "@/lib/engines";
 import { generations } from "@/lib/generations";
 import { jsonError, readJson } from "@/lib/http";
@@ -34,6 +34,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/chats/[id]/
   if (!acceptsModel(engine, model)) return jsonError("Invalid request", 400);
   if (generations.has(chat.id)) return jsonError("Wait for the reply to finish", 409);
 
+  const restores = restoreCount();
   const path = getPath(chat.id);
   const range = compactionRange(path);
   if (!range) return jsonError("Nothing to compact yet", 400);
@@ -75,7 +76,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/chats/[id]/
   if (!summary) return jsonError("The model wrote no summary", 502);
 
   const last = path[range.end].id!;
-  if (!getChat(chat.id) || !getMessage(chat.id, last)) return jsonError("Chat not found", 404); // deleted meanwhile
+  if (restoreCount() !== restores || !getChat(chat.id) || !getMessage(chat.id, last)) return jsonError("Chat not found", 404); // deleted meanwhile
   setSummary(chat.id, last, summary);
   return Response.json({ messages: getPath(chat.id) });
 }

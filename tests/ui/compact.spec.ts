@@ -70,6 +70,83 @@ test("with automatic compacting on, the chat is compacted before the next messag
   expect(chats.at(-1)?.body.messages?.[0].content).toContain(HEADING);
 });
 
+test("a message held for compacting waits for a file still being read, and goes with it", async ({ page, api }) => {
+  const { japanesePdf } = await import("../unit/helpers/pdf.mjs");
+  const tag = unique("heldfile");
+  await fullChat(api, tag);
+  await openChat(page, tag);
+  await page.getByRole("button", { name: /^Chat settings/ }).click();
+  await page.getByRole("checkbox", { name: /Compact automatically/ }).check();
+  await page.getByRole("button", { name: "Close chat settings" }).click();
+  await chooseModel(page, "loading:latest"); // slow enough to attach something meanwhile
+  // The file can't be read until this lets it.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.context().route("**/cmaps/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const next = unique("held");
+  await composer(page).fill(say(next));
+  await composer(page).press("Enter");
+  const summarizing = page.getByRole("status").filter({ hasText: "Summarizing the older messages" });
+  await expect(summarizing).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Attach files" }).click();
+  await (await chooser).setFiles({ name: "late.pdf", mimeType: "application/pdf", buffer: japanesePdf() });
+  await expect(page.getByText("Reading the files…")).toBeVisible();
+  await expect(summarizing).toHaveCount(0, { timeout: 30_000 });
+  await expect(composer(page)).toHaveValue(say(next));
+  release();
+  await expect(lastReply(page)).toContainText(next, { timeout: 15_000 });
+  await expect(userMessages(page).last().getByRole("link", { name: /late\.pdf/ })).toBeVisible();
+});
+
+for (const when of ["while", "after"] as const) {
+  test(`a message held for compacting stays in the box if its file is refused ${when} the summary is written`, async ({ page, api, ollama }) => {
+    const { japanesePdf, pdf } = await import("../unit/helpers/pdf.mjs");
+    const tag = unique("refused");
+    await fullChat(api, tag);
+    await openChat(page, tag);
+    await page.getByRole("button", { name: /^Chat settings/ }).click();
+    await page.getByRole("checkbox", { name: /Compact automatically/ }).check();
+    await page.getByRole("button", { name: "Close chat settings" }).click();
+    await chooseModel(page, "loading:latest");
+    // A scan is refused at once; the other can't be read, which is known only when this lets it.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.context().route("**/cmaps/**", async (route) => {
+      await held;
+      await route.abort();
+    });
+    const draft = say(unique("held"));
+    const before = ollama.requests.length;
+    await composer(page).fill(draft);
+    await composer(page).press("Enter");
+    const summarizing = page.getByRole("status").filter({ hasText: "Summarizing the older messages" });
+    await expect(summarizing).toContainText("Your message goes as soon as the summary is in.");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Attach files" }).click();
+    await (await chooser).setFiles({ name: "late.pdf", mimeType: "application/pdf", buffer: when === "while" ? pdf([null]) : japanesePdf() });
+    const refusal = page.getByRole("alert").filter({ hasText: "late.pdf: " });
+    if (when === "while") {
+      await expect(refusal).toBeVisible();
+      await expect(summarizing).not.toContainText("Your message goes");
+    }
+    await expect(summarizing).toHaveCount(0, { timeout: 30_000 });
+    release();
+    await expect(refusal).toBeVisible();
+    await expect(page.getByTestId("summary-note")).toBeVisible();
+
+    await page.waitForTimeout(500); // time enough to go, if it were to
+    await expect(refusal).toBeVisible();
+    await expect(composer(page)).toHaveValue(draft);
+    await expect(userMessages(page)).toHaveCount(1);
+    expect(ollama.since(before).filter((r) => r.path === "/api/chat" && r.body.stream !== false)).toEqual([]);
+    await expect(sendButton(page)).toBeEnabled();
+  });
+}
+
 test("cancelling an automatic compaction keeps the message in the box, unsent", async ({ page, api, ollama }) => {
   const tag = unique("cancel");
   await fullChat(api, tag);

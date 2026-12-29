@@ -1,6 +1,7 @@
 "use client";
 
-import { type Dispatch, Fragment, type Ref, type SetStateAction, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import { type Dispatch, Fragment, type Ref, type SetStateAction, useCallback, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import type { Artifact } from "@/lib/artifact";
 import { MAX_ATTACHMENTS, MAX_TOTAL_BYTES } from "@/lib/attachments";
 import { compactionRange } from "@/lib/compact";
 import { formatTokens } from "@/lib/format";
@@ -10,6 +11,7 @@ import { keysOf } from "@/lib/shortcuts";
 import { hasCustomSettings } from "@/lib/settings";
 import { MAX_TEMPORARY_MESSAGES, TEMPORARY_FILES_TOO_BIG, TEMPORARY_TOO_LONG } from "@/lib/temporary";
 import type { ChatEvent, ChatMessage, ChatSettings as Settings, ChatSummary, EngineModels, ModelChoice, ModelInfo, NewAttachment, Versions } from "@/lib/types";
+import { ArtifactPanel, ArtifactPreview } from "./ArtifactPanel";
 import { acceptFor, AttachmentChips, blobOf, metaOf, readFiles, sizeOf, textTokens } from "./Attachments";
 import { CopyButton } from "./CopyButton";
 import {
@@ -170,6 +172,7 @@ export function Chat({
   const [highlight, setHighlight] = useState<number | null>(focusMessageId);
   // Files waiting in the composer, what was wrong with the last ones added, and whether files hover over the chat.
   const [pending, setPending] = useState<NewAttachment[]>([]);
+  const [reading, setReading] = useState(0); // files being read: a PDF takes a moment, and a message sent meanwhile would go without it
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -259,7 +262,26 @@ export function Chat({
     focusSettingsOnOpen.current = false;
   }, [settingsOpen]);
 
+  // A page or drawing of a reply, running next to the chat. It is kept here and not in its code block, which is drawn
+  // again when the reply is saved. It takes the place of the settings, and they take its place.
+  const [artifact, setArtifact] = useState<Artifact | null>(null);
+  const artifactOpener = useRef<HTMLElement | null>(null);
+  const openArtifact = useCallback((next: Artifact) => {
+    artifactOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setArtifact(next);
+  }, []);
+  const hideSettings = useEffectEvent(() => onSettingsOpenChange(false));
+  useEffect(() => {
+    if (artifact) hideSettings();
+  }, [artifact]);
+  function closeArtifact() {
+    setArtifact(null);
+    if (artifactOpener.current?.isConnected) artifactOpener.current.focus();
+    else textareaRef.current?.focus();
+  }
+
   function toggleSettings() {
+    setArtifact(null);
     focusSettingsOnOpen.current = !settingsOpen;
     onSettingsOpenChange(!settingsOpen);
   }
@@ -310,7 +332,7 @@ export function Chat({
 
   function sendDraft(compacted = false) {
     const content = draft.trim();
-    if (!ready || temporaryFull || (!content && !pending.length)) return; // a draft that can't be sent yet stays in the box
+    if (!ready || reading || temporaryFull || (!content && !pending.length)) return; // a draft that can't be sent yet stays in the box
     // Compacting first, when the chat asks for it: the message stays in the box until the summary is in.
     if (!compacted && settings.autoCompact && nearlyFullNow && !compactedNow && canCompact) {
       sendAfterCompact.current = true;
@@ -332,9 +354,20 @@ export function Chat({
   // Files picked, dropped or pasted join the composer; the ones that can't are named under it.
   async function addFiles(files: File[]) {
     if (!files.length) return;
-    const { accepted, refused } = await readFiles(files, { canSee, room: MAX_ATTACHMENTS - pending.length });
-    setPending((p) => [...p, ...accepted].slice(0, MAX_ATTACHMENTS));
-    setFileError(refused.length ? refused.join(" · ") : null);
+    setReading((n) => n + 1);
+    setFileError(null);
+    try {
+      const { accepted, refused } = await readFiles(files, { canSee, room: MAX_ATTACHMENTS - pending.length });
+      setPending((p) => [...p, ...accepted].slice(0, MAX_ATTACHMENTS));
+      if (refused.length) {
+        setFileError(refused.join(" · "));
+        // A message held for compacting was to go with these files: it stays in the box, for the user to decide.
+        sendAfterCompact.current = false;
+        setHolding(false);
+      }
+    } finally {
+      setReading((n) => n - 1); // together with the above: a held message goes when this reaches zero
+    }
   }
 
   // A temporary chat goes whole with every message: past its limits, the server would refuse the next one.
@@ -655,10 +688,10 @@ export function Chat({
     sendDraft(true);
   });
   useEffect(() => {
-    if (compacting || !sendAfterCompact.current) return;
+    if (compacting || reading || !sendAfterCompact.current) return; // a file still being read goes with it
     sendAfterCompact.current = false;
     sendHeldMessage();
-  }, [compacting]);
+  }, [compacting, reading]);
 
   // Has the model name the chat (see /api/chats/[id]/title). Failing quietly is fine: the placeholder title stays.
   async function nameChat(id: number) {
@@ -848,7 +881,9 @@ export function Chat({
                       }`}
                     >
                       {m.thinking && <Reasoning text={m.thinking} live={streaming && isLast && !m.content} ms={m.stats?.thinkingMs} />}
-                      {m.content ? <Markdown live={streaming && isLast}>{m.content}</Markdown> : streaming && isLast && !m.thinking && <TypingDots />}
+                      <ArtifactPreview value={openArtifact}>
+                        {m.content ? <Markdown live={streaming && isLast}>{m.content}</Markdown> : streaming && isLast && !m.thinking && <TypingDots />}
+                      </ArtifactPreview>
                       {m.content && !(streaming && isLast) && (
                         // The latest reply, replies with versions and, in a chat written by several models, every reply
                         // naming its model always show their actions; others on hover or focus.
@@ -1012,6 +1047,11 @@ export function Chat({
                 </button>
               </p>
             )}
+            {reading > 0 && (
+              <p role="status" className="px-2 pb-1 text-xs text-muted">
+                Reading the files…
+              </p>
+            )}
             {temporaryFull && <p className="px-2 pb-1 text-xs text-danger">{temporaryFull}</p>}
             {filesTooBig && (
               <p className="px-2 pb-1 text-xs text-danger">
@@ -1036,7 +1076,7 @@ export function Chat({
                   onClick={() => fileInputRef.current?.click()}
                   disabled={!online}
                   aria-label="Attach files"
-                  title={canSee === false ? "Attach text files (this model can't see images)" : "Attach text files or images"}
+                  title={canSee === false ? "Attach text files or PDFs (this model can't see images)" : "Attach text files, PDFs or images"}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-40"
                 >
                   <PaperclipIcon width={16} height={16} />
@@ -1058,7 +1098,7 @@ export function Chat({
               ) : (
                 <button
                   onClick={() => sendDraft()}
-                  disabled={!ready || !!temporaryFull || (!draft.trim() && !pending.length)}
+                  disabled={!ready || reading > 0 || !!temporaryFull || (!draft.trim() && !pending.length)}
                   aria-label="Send"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-grad text-accent-fg transition-opacity disabled:opacity-30"
                 >
@@ -1070,6 +1110,7 @@ export function Chat({
           <p className="mt-2 text-center text-xs text-muted">Enter to send · Shift+Enter for a new line · {keysOf("palette")} for commands</p>
         </div>
       </div>
+      {artifact && <ArtifactPanel artifact={artifact} onClose={closeArtifact} />}
       <SettingsSidebar
         open={settingsOpen}
         settings={settings}

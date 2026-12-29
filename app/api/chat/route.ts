@@ -13,6 +13,7 @@ import {
   getLeafId,
   getMessage,
   getPath,
+  restoreCount,
   transaction,
   updateChat,
 } from "@/lib/db";
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
   const engine = resolveEngine(body.engine);
   if (engine instanceof Response) return engine;
   if (!acceptsModel(engine, model)) return jsonError("Invalid request", 400);
+  const restores = restoreCount(); // before anything is read: what follows waits for the engine
   const chat = chatId === null ? undefined : getChat(chatId);
   if (chatId !== null && !chat) return jsonError("Chat not found", 404);
   if (!chat && (!sending || editOf !== null)) return jsonError("Invalid request", 400);
@@ -130,6 +132,12 @@ export async function POST(request: Request) {
     });
   } catch (e) {
     return engineFailure(e);
+  }
+
+  // A backup was restored while the engine was getting ready: this chat is gone.
+  if (restoreCount() !== restores) {
+    upstream.abort();
+    return jsonError("Your chats were replaced by a backup meanwhile", 409);
   }
 
   const engineId = engine.config.id;

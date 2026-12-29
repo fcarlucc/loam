@@ -240,3 +240,14 @@ test("3: the votes of the blind comparison get their table, with room for nothin
   assert.equal(all(db, "SELECT * FROM arena_votes").length, 4);
   db.close();
 });
+
+test("4: the chats there are aren't pinned, and nothing else about them changes", () => {
+  const db = open();
+  migrate(db, MIGRATIONS.slice(0, 3));
+  db.exec(`INSERT INTO chats (id, title, model, created_at, updated_at) VALUES (1, 'Kept', 'm', 1, 2)`);
+  const before = all(db, "SELECT * FROM chats");
+  migrate(db, MIGRATIONS.slice(0, 4));
+  assert.equal(schemaVersion(db), 4);
+  assert.deepEqual(all(db, "SELECT * FROM chats"), before.map((c) => ({ ...c, pinned: 0 })));
+  db.close();
+});

@@ -83,6 +83,19 @@ export async function isUp(url) {
   }
 }
 
+// Runs a command to its end, out of reach of the terminal: a second Ctrl+C while Ollama is being stopped would
+// otherwise end the very command that stops it. Resolves to whether it went well, and what it printed.
+function runApart(command, args, { timeout } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"], detached: true, timeout });
+    let output = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (text) => (output += text));
+    child.on("error", () => resolve({ ok: false, output }));
+    child.on("close", (code) => resolve({ ok: code === 0, output }));
+  });
+}
+
 const exited = (child) => child.exitCode !== null || child.signalCode !== null;
 
 // Signalling 0 only asks. A process of another user is none of ours either.
@@ -241,10 +254,9 @@ export async function createOllama({ url, disabled, log }) {
   }
 
   // Frees the memory of an Ollama that stays up. On this machine only: a remote one may serve other people.
-  function unload() {
-    if (!isLoopbackUrl(url)) return;
-    const result = spawnSync(process.execPath, [UNLOAD, url], { encoding: "utf8", timeout: 8000, stdio: ["ignore", "pipe", "ignore"] });
-    const count = Number(result.stdout?.trim());
+  const UNLOADING = [process.execPath, [UNLOAD, url], { timeout: 8000 }];
+  function unloaded(output) {
+    const count = Number(output?.trim());
     if (count > 0) log(`Ollama keeps running; ${count === 1 ? "its model was" : `its ${count} models were`} unloaded from memory.`);
   }
 
@@ -260,14 +272,15 @@ export async function createOllama({ url, disabled, log }) {
     if (done) return;
     done = true;
     if (mode === "brew") {
-      // Silent on purpose: brew aborts if it can't print to a closed terminal.
-      const stopped = brewService("stop", "ignore");
+      log("Stopping Ollama…"); // brew takes a few seconds, and a silent wait looks like a hang
+      // Not on the terminal, on purpose: brew aborts if it can't print to a closed one.
+      const { ok: stopped } = await runApart("brew", ["services", "stop", "ollama"]);
       log(stopped ? "Ollama stopped." : "Could not stop Ollama: run `brew services stop ollama`.");
       watch?.stdin.end(stopped ? "done\n" : ""); // without it, it tries once more: a new launcher waits for it
     } else if (mode === "serve") {
       log((await endServe()) ? "Ollama stopped." : "Could not stop Ollama: end the `ollama serve` process by hand.");
-    } else if (mode === "external") {
-      unload();
+    } else if (mode === "external" && isLoopbackUrl(url)) {
+      unloaded((await runApart(...UNLOADING)).output);
     }
     cleanup();
   }
@@ -279,7 +292,10 @@ export async function createOllama({ url, disabled, log }) {
     if (mode === "brew") {
       if (brewService("stop", "ignore")) watch?.stdin.write("done\n"); // or the watcher would stop it a second time
     } else if (mode === "serve") keeper?.kill("SIGTERM");
-    else if (mode === "external") unload();
+    else if (mode === "external" && isLoopbackUrl(url)) {
+      const [command, args, options] = UNLOADING;
+      unloaded(spawnSync(command, args, { ...options, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).stdout);
+    }
     cleanup();
   }
 

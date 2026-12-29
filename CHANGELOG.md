@@ -6,6 +6,26 @@ things work.
 
 ## [Unreleased]
 
+### Added
+
+- **Attach PDFs**: their text is taken out on your computer and goes to the model like a text file's. A scan has no text
+  to take, and Loam says so, as it does for the pages without any and for files with a password. Chinese, Japanese and
+  Korean are read too.
+- **Preview the pages and drawings a model writes** (HTML and SVG) next to the chat, and save them as a file. A preview
+  starts only when you ask, and can reach neither the internet nor your chats.
+- **Export and import chats**: a chat as Markdown to read or share, one or all of them as JSON with every version and
+  file, and back in. Exports from Open WebUI, ChatGPT and Claude can be imported too. Everything is read on your
+  computer, and imported replies don't count in the usage figures.
+- **Back up and restore**: every chat, its files and the settings in one file, saved while you go on using Loam. A backup
+  is checked, and shows what it holds, before it replaces anything, and what it replaces is kept.
+- **Pin a chat** to keep it at the top of the list, from its row or the command palette.
+
+### Fixed
+
+- **Ctrl+C pressed twice** no longer interrupts the stopping of Ollama, or the unloading of its models. Loam also says
+  that it is stopping Ollama, which can take a few seconds.
+- **A very long chat** (over a thousand messages in a row) can be deleted.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

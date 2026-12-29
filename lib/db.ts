@@ -1,6 +1,10 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { BenchmarkDetails } from "./benchmark-types";
 import type { ArenaVote } from "./arena";
+import type { FileChat } from "./chat-file";
+import { BackupError, restoreBackup, UNLINK_MESSAGES, writeBackup } from "./backup";
 import { openDatabase } from "./data-dir";
 import { migrate } from "./migrations";
 import { isKeepAlive, KEEP_ALIVE_DEFAULT, parseSettings } from "./settings";
@@ -11,6 +15,7 @@ import type {
   ChatSettings,
   ChatSummary,
   EngineKind,
+  ModelChoice,
   NewAttachment,
   ReplyStats,
   Role,
@@ -22,7 +27,7 @@ import type {
 export const DEFAULT_TITLE = "New chat";
 
 // One connection, opened on first use and kept across dev hot reloads.
-const g = globalThis as unknown as { __db?: DatabaseSync };
+const g = globalThis as unknown as { __db?: DatabaseSync; __restores?: number };
 let migrated = false;
 
 function db() {
@@ -39,6 +44,31 @@ function db() {
   return g.__db;
 }
 
+// How many times a backup has been restored since the app started. What waits for an engine and then writes to a chat
+// compares it with what it was before: the chat it was for is gone.
+export const restoreCount = () => g.__restores ?? 0;
+
+// Everything, in one file (see lib/backup.ts).
+export const saveBackup = (file: string) => writeBackup(db(), file);
+
+// Replaces everything with a backup that has been checked. What was there is first saved next to the database, in
+// backups/: returns that file.
+export function restoreFrom(file: string) {
+  const { file: current } = db().prepare("PRAGMA database_list").get() as { file: string };
+  const dir = path.join(path.dirname(current), "backups");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const copy = path.join(dir, `before-restore-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
+  writeBackup(db(), copy);
+  try {
+    restoreBackup(db(), file);
+  } catch (e) {
+    throw new BackupError(`The restore failed (${e instanceof Error ? e.message : String(e)}). A copy of your chats from before it is in ${copy}`, { cause: e });
+  } finally {
+    g.__restores = restoreCount() + 1; // even if it fails: it may have been after the chats were replaced
+  }
+  return copy;
+}
+
 function parseJson(text: unknown): unknown {
   if (typeof text !== "string") return undefined;
   try {
@@ -48,7 +78,12 @@ function parseJson(text: unknown): unknown {
   }
 }
 
-type ChatRow = Omit<ChatSummary, "settings"> & { settings: string | null };
+// messages.copied: written in this chat, copied from the chat this one was branched off, or read from a file. Only the
+// first count as use of a model.
+const COPIED = 1;
+const IMPORTED = 2;
+
+type ChatRow = Omit<ChatSummary, "settings" | "pinned"> & { settings: string | null; pinned: number };
 type MessageRow = {
   id: number;
   parent_id: number | null;
@@ -62,8 +97,12 @@ type MessageRow = {
   summary: string | null;
 };
 
-const CHAT_COLUMNS = "id, title, engine, model, settings, branch_of, created_at, updated_at";
-const toChat = ({ settings, ...row }: ChatRow): ChatSummary => ({ ...row, settings: parseSettings(parseJson(settings)) ?? {} });
+const CHAT_COLUMNS = "id, title, engine, model, settings, branch_of, pinned, created_at, updated_at";
+const toChat = ({ settings, pinned, ...row }: ChatRow): ChatSummary => ({
+  ...row,
+  pinned: pinned === 1,
+  settings: parseSettings(parseJson(settings)) ?? {},
+});
 
 export function transaction<T>(fn: () => T): T {
   db().exec("BEGIN");
@@ -94,20 +133,25 @@ export function createChat(title: string, engine: string, model: string, setting
   return Number(lastInsertRowid);
 }
 
-export function updateChat(id: number, fields: { title?: string; engine?: string; model?: string; settings?: ChatSettings }) {
+// None of these counts as activity: the chat keeps its date.
+export function updateChat(id: number, fields: { title?: string; engine?: string; model?: string; settings?: ChatSettings; pinned?: boolean }) {
   if (fields.title !== undefined) db().prepare("UPDATE chats SET title = ? WHERE id = ?").run(fields.title, id);
   if (fields.engine !== undefined) db().prepare("UPDATE chats SET engine = ? WHERE id = ?").run(fields.engine, id);
   if (fields.model !== undefined) db().prepare("UPDATE chats SET model = ? WHERE id = ?").run(fields.model, id);
   if (fields.settings !== undefined) {
     db().prepare("UPDATE chats SET settings = ? WHERE id = ?").run(JSON.stringify(fields.settings), id);
   }
+  if (fields.pinned !== undefined) db().prepare("UPDATE chats SET pinned = ? WHERE id = ?").run(fields.pinned ? 1 : 0, id);
 }
 
 // Deletes a chat and its messages for good: besides secure_delete, the search index is compacted (it can
 // keep words of deleted messages in old segments) and the WAL is checkpointed and truncated (it keeps
 // earlier copies of changed pages).
 export function deleteChat(id: number) {
-  db().prepare("DELETE FROM chats WHERE id = ?").run(id);
+  transaction(() => {
+    db().prepare(`${UNLINK_MESSAGES} AND chat_id = ?`).run(id);
+    db().prepare("DELETE FROM chats WHERE id = ?").run(id);
+  });
   db().exec("INSERT INTO messages_fts (messages_fts) VALUES ('optimize')");
   db().exec("PRAGMA wal_checkpoint(TRUNCATE)");
 }
@@ -155,7 +199,7 @@ export function getPath(chatId: number, leafId: number | null = getLeafId(chatId
       ...(row.thinking ? { thinking: row.thinking } : {}),
       ...(stats ? { stats } : {}),
       ...(ids.length > 1 ? { versions: { ids, index: ids.indexOf(row.id) } } : {}),
-      ...(row.copied ? { copied: true } : {}),
+      ...(row.copied === COPIED ? { copied: true } : {}),
       ...(row.summary ? { summary: row.summary } : {}),
     });
   }
@@ -287,7 +331,7 @@ export function branchChat(chatId: number, messageId: number, title: string, set
     const branchId = Number(lastInsertRowid);
     const insert = db().prepare(
       `INSERT INTO messages (chat_id, parent_id, role, content, engine, model, stats, thinking, summary, created_at, copied)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${COPIED})`,
     );
     let parent: number | null = null;
     for (const m of rows) {
@@ -299,6 +343,89 @@ export function branchChat(chatId: number, messageId: number, title: string, set
     }
     db().prepare("UPDATE chats SET leaf_id = ? WHERE id = ?").run(parent, branchId);
     return branchId;
+  });
+}
+
+// A chat as it is written in a file: its whole tree, with each message's place in the list in the role of its id.
+export function exportChat(id: number): FileChat | null {
+  const chat = getChat(id);
+  if (!chat) return null;
+  const rows = db()
+    .prepare("SELECT id, parent_id, role, content, engine, model, stats, thinking, summary, created_at FROM messages WHERE chat_id = ? ORDER BY id")
+    .all(id) as (Omit<MessageRow, "copied"> & { created_at: number })[];
+  const files = db()
+    .prepare("SELECT a.message_id, a.name, a.type, a.kind, a.text, a.data FROM attachments a JOIN messages m ON m.id = a.message_id WHERE m.chat_id = ? ORDER BY a.id")
+    .all(id) as { message_id: number; name: string; type: string; kind: Attachment["kind"]; text: string | null; data: Uint8Array | null }[];
+  const attachments = new Map<number, NewAttachment[]>();
+  for (const f of files) {
+    const data = f.kind === "image" ? Buffer.from(f.data ?? new Uint8Array()).toString("base64") : (f.text ?? "");
+    attachments.set(f.message_id, [...(attachments.get(f.message_id) ?? []), { name: f.name, type: f.type, kind: f.kind, data }]);
+  }
+  // A parent always has a smaller id than its replies, so it comes first in the list too.
+  const place = new Map(rows.map((r, i) => [r.id, i]));
+  return {
+    title: chat.title,
+    engine: chat.engine,
+    model: chat.model,
+    settings: chat.settings,
+    ...(chat.pinned ? { pinned: true } : {}),
+    created_at: chat.created_at,
+    updated_at: chat.updated_at,
+    leaf: place.get(getLeafId(id) ?? -1) ?? rows.length - 1,
+    messages: rows.map((r) => {
+      const stats = parseJson(r.stats) as ReplyStats | undefined;
+      return {
+        parent: r.parent_id === null ? null : (place.get(r.parent_id) ?? null),
+        role: r.role,
+        content: r.content,
+        created_at: r.created_at,
+        ...(r.model ? { model: r.model, ...(r.engine ? { engine: r.engine } : {}) } : {}),
+        ...(r.thinking ? { thinking: r.thinking } : {}),
+        ...(stats ? { stats } : {}),
+        ...(r.summary ? { summary: r.summary } : {}),
+        ...(attachments.has(r.id) ? { attachments: attachments.get(r.id) } : {}),
+      };
+    }),
+  };
+}
+
+// Adds chats read from a file (already checked, see lib/chat-import.ts), all or none. A chat keeps its engine and model if
+// the engine is one of `engines`, else it takes `choice`. Its messages don't count as use: they were written elsewhere.
+export function importChats(chats: FileChat[], { engines, choice }: { engines: Set<string>; choice: (chat: FileChat) => ModelChoice }) {
+  const addChat = db().prepare("INSERT INTO chats (title, engine, model, settings, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  const addRow = db().prepare(
+    `INSERT INTO messages (chat_id, parent_id, role, content, engine, model, stats, thinking, summary, created_at, copied)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${IMPORTED})`,
+  );
+  const setLeaf = db().prepare("UPDATE chats SET leaf_id = ? WHERE id = ?");
+  return transaction(() => {
+    let messages = 0;
+    for (const chat of chats) {
+      const goesOn = chat.engine && chat.model && engines.has(chat.engine) ? { engine: chat.engine, model: chat.model } : choice(chat);
+      const id = Number(
+        addChat.run(chat.title, goesOn.engine, goesOn.model, JSON.stringify(chat.settings ?? {}), chat.pinned ? 1 : 0, chat.created_at, chat.updated_at).lastInsertRowid,
+      );
+      const ids: number[] = [];
+      for (const m of chat.messages) {
+        const row = addRow.run(
+          id,
+          m.parent === null ? null : ids[m.parent],
+          m.role,
+          m.content,
+          m.engine && engines.has(m.engine) ? m.engine : null,
+          m.model ?? null,
+          m.stats ? JSON.stringify(m.stats) : null,
+          m.thinking ?? null,
+          m.summary ?? null,
+          m.created_at,
+        );
+        ids.push(Number(row.lastInsertRowid));
+        if (m.attachments) addAttachments(ids[ids.length - 1], m.attachments);
+      }
+      setLeaf.run(ids[chat.leaf], id);
+      messages += ids.length;
+    }
+    return { chats: chats.length, messages };
   });
 }
 
@@ -396,7 +523,7 @@ export function clearVotes() {
 }
 
 // Usage overview: totals, replies per day (last 30 days, local time) and per model. Messages copied into a
-// branched chat were counted where they were written.
+// branched chat were counted where they were written; imported ones were written elsewhere.
 export function getUsage(): Usage {
   const since = Date.now() - 30 * 24 * 3600 * 1000;
   const totals = db()

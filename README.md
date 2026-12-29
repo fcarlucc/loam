@@ -112,12 +112,14 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 **Chat**
 - A guide on the first run: it finds what is missing (an engine, a model) and leads to the first reply
 - Streaming replies with Markdown and syntax-highlighted code; stop, regenerate, retry
+- Web pages and SVG drawings in a reply run next to the chat, in a box kept from the internet and from your chats,
+  and are saved as a file
 - Math formulas (LaTeX) and Mermaid diagrams, drawn inside the app
 - Edit a sent message or regenerate a reply: every version is kept, switch between them with ◀ 2/3 ▶
 - Regenerate a reply with another model, from any engine, to compare: the new version says which model wrote it
 - Branch a conversation from any reply into a new chat
 - Reasoning models: turn reasoning off, on or to a level per chat, and read what the model thought
-- Text, code and image attachments, kept with the chat and deleted with it
+- Text, code, PDF and image attachments (of a PDF, the text in it, read on your machine), kept with the chat and deleted with it
 - Per-chat system prompt, temperature and context length
 - Compact a long chat: the model summarizes the older messages to free its context, by hand or automatically when
   the context is nearly full; the summary can be read and undone. A message too long for one summarizing request
@@ -126,8 +128,10 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 - Keyboard first: ⌘K opens a command palette for every action, chat and model; ⌘/ lists the shortcuts
 
 **History**
-- Chat list grouped by date, with full-text search across every message
+- Chat list grouped by date, with the chats you pin at the top, and full-text search across every message
 - Deleting a chat wipes its text from the database files, not just from the list
+- Export a chat to Markdown, or all of them to JSON; import them back, or your history from Open WebUI, ChatGPT or Claude
+- Back up everything to one file, and restore it: you see what a backup holds before anything is replaced
 - Temporary chats: never saved, never listed or searchable, gone once you leave them
 
 **Models**
@@ -152,20 +156,6 @@ Loam is the one in between: a fast, polished app for one person, the way I like 
 Requirements: macOS or Linux, Node.js 24 or later, or 22 from 22.16 on, and at least one engine (see below).
 
 ```bash
-npx loam-ai       # starts Ollama if it isn't running, and stops it when the app exits
-```
-
-Loam opens in your browser. How to install it for good, update it, back up your chats or move from a clone:
-[docs/INSTALL.md](docs/INSTALL.md).
-
-Linux support is new and still experimental ([#26](https://github.com/fcarlucc/loam/issues/26)): the tests run there
-on every push, but it has seen few real machines yet. Reports are welcome.
-
-### From a clone
-
-To work on Loam, or to run what is on `main`:
-
-```bash
 git clone https://github.com/fcarlucc/loam.git && cd loam
 npm install
 npm run dev       # starts Ollama if it isn't running, and stops it when the app exits
@@ -174,6 +164,12 @@ npm run dev:raw   # leaves Ollama alone: for the other engines, or an Ollama you
 
 Then open the address printed in the terminal (<http://localhost:3000>, or the next free port). For daily use,
 `npm run build && npm start` runs the faster production build on <http://127.0.0.1:3000>.
+
+Linux support is new and still experimental ([#26](https://github.com/fcarlucc/loam/issues/26)): the tests run there
+on every push, but it has seen few real machines yet. Reports are welcome.
+
+A one-command install from npm (`npx loam-ai`) is ready but **not on npm yet**: the command doesn't work today. How it
+will work, where your data is, how to back it up and how to move from a clone: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Engines
 
@@ -224,7 +220,9 @@ Chats and settings live in one folder, outside the project:
 | macOS | `~/Library/Application Support/Loam` |
 | Linux | `~/.local/share/loam` (or `$XDG_DATA_HOME/loam`) |
 
-To back them up, copy the whole folder while the app is stopped: SQLite keeps recent changes in `loam.db-wal` next to
+To back them up, use **Back up and restore** (the box at the bottom of the sidebar), also while you are chatting. Before
+a restore, Loam saves what was there in `backups/` inside this folder. By hand, copy the whole folder while the app is
+stopped: SQLite keeps recent changes in `loam.db-wal` next to
 the database, so the `.db` file alone may be incomplete.
 
 Earlier versions kept them in the project's `data/` folder. The first start of this version moves the database to
@@ -251,7 +249,7 @@ yet in a release: the [changelog](CHANGELOG.md) lists it under "Unreleased".
 | [v0.2 · Easy to adopt](https://github.com/fcarlucc/loam/milestone/1) | Linux next to macOS; any Ollama install; data in the system's folder for app data; one-command install; a first run that leads to the first conversation |
 | [v0.3 · Discover, compare, benchmark](https://github.com/fcarlucc/loam/milestone/2) | Model discovery for your hardware; a blind arena to vote between two hidden models; benchmarks that can be repeated and shared |
 | [v0.4 · Desktop, Windows and distribution](https://github.com/fcarlucc/loam/milestone/3) | A desktop app with a global shortcut; Windows; a download for each system |
-| [Later](https://github.com/fcarlucc/loam/milestone/4) | MCP tools with an approval step; projects; chat with your documents; PDF attachments; artifacts; prompt library; export and import; local voice input |
+| [Later](https://github.com/fcarlucc/loam/milestone/4) | MCP tools with an approval step; projects; chat with your documents; more kinds of artifacts; prompt library; local voice input |
 
 Progress is tracked in the [issues](https://github.com/fcarlucc/loam/issues). Windows may move earlier if people
 ask for it.
