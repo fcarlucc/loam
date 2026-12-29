@@ -231,14 +231,30 @@ describe("the launcher", { skip: process.platform === "win32" }, () => {
     }
   });
 
-  it("replaces Homebrew's service, and keeps the settings it has", async () => {
+  it("replaces Homebrew's service, and keeps the settings it has", { skip: process.platform !== "darwin" && "Homebrew's formula is a Mac thing" }, async () => {
     const { at, run, settings, calls } = setUp({ choice: { folder: store(), external: false }, brew: true });
     writeFileSync(at("service"), "");
     const child = run();
     try {
       await until(() => settings(), child);
-      assert.deepEqual(calls(), process.platform === "darwin" ? ["stop"] : []);
-      if (process.platform === "darwin") assert.equal(settings().OLLAMA_KV_CACHE_TYPE, "q8_0");
+      assert.deepEqual(calls(), ["stop"]);
+      assert.equal(settings().OLLAMA_KV_CACHE_TYPE, "q8_0");
+    } finally {
+      await end(child, "SIGKILL");
+    }
+  });
+
+  it("leaves alone an Ollama that was already running, and says the folder isn't used", async () => {
+    const { at, run, settings, calls } = setUp({ choice: { folder: store(), external: false }, port: 11499 }); // not Homebrew's address
+    writeFileSync(at("service"), "");
+    const child = run();
+    try {
+      await until(() => child.output.includes("ENV "), child);
+      assert.match(child.output, /folder you chose for the models isn't used/);
+      assert.equal(envOf(child).LOAM_OLLAMA_STORAGE, "no");
+      assert.equal(settings(), null);
+      assert.deepEqual(calls(), []);
+      assert.equal(existsSync(at("service")), true);
     } finally {
       await end(child, "SIGKILL");
     }
