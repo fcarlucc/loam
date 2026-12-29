@@ -22,8 +22,8 @@ const OUT = join(DIST, "npm");
 const NAME = "loam-ai";
 // What the command needs of scripts/: the launcher, not the tools of the repository.
 const SCRIPTS = ["cli.mjs", "launch.mjs", "ollama.mjs", "ollama-keeper.mjs", "ollama-unload.mjs", "ollama-watch.mjs", "parent-watch.mjs", "ports.mjs"];
-// Traced into the build though the app never loads it: the image library, compiled for one system.
-const LEFT_OUT = ["sharp", "@img"];
+// Traced into the build though the app never loads it: the image libraries, compiled for one system.
+const LEFT_OUT = /^(sharp|@img|@next\/safe-image-optimization.*)$/;
 
 const app = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const say = (msg) => console.log(`[pack] ${msg}`);
@@ -52,7 +52,10 @@ cpSync(join(ROOT, BUILD, "standalone"), OUT, { recursive: true });
 // The pages' scripts and styles, and the files served as they are: the server expects them next to it.
 cpSync(join(ROOT, BUILD, "static"), join(OUT, BUILD, "static"), { recursive: true });
 if (existsSync(join(ROOT, "public"))) cpSync(join(ROOT, "public"), join(OUT, "public"), { recursive: true });
-for (const name of LEFT_OUT) rmSync(join(OUT, "node_modules", name), { recursive: true, force: true });
+for (const entry of readdirSync(join(OUT, "node_modules"))) {
+  const names = entry.startsWith("@") ? [entry, ...readdirSync(join(OUT, "node_modules", entry)).map((sub) => `${entry}/${sub}`)] : [entry];
+  for (const name of names) if (LEFT_OUT.test(name)) rmSync(join(OUT, "node_modules", name), { recursive: true, force: true });
+}
 // Only of use to whoever builds the app: source maps, and the lists of files each page was traced to.
 for (const file of readdirSync(OUT, { recursive: true })) if (/\.map$|\.nft\.json$/.test(file)) rmSync(join(OUT, file));
 // Next writes the folder it was built in into the server's settings, where nothing needs it at run time: it

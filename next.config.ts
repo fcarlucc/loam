@@ -22,6 +22,8 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // The app optimizes no image, so the endpoint that does (/_next/image) is off: one thing less that can be called.
+  images: { unoptimized: true },
   async headers() {
     // Pages only: the API answers JSON, which a browser never renders.
     return [{ source: "/((?!api/).*)", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }] }];
@@ -30,10 +32,10 @@ const nextConfig: NextConfig = {
   // dev server in a separate one (OLLAMA_WRAP_DIST_DIR), so they can run while the app is open.
   ...(process.env.OLLAMA_WRAP_DIST_DIR ? { distDir: process.env.OLLAMA_WRAP_DIST_DIR } : {}),
   // The package published to npm (`npm run pack`, see scripts/pack.mjs) carries the app already built, with
-  // only the files the server needs. The image library is left out: the app optimizes no image, and it is
-  // 28 MB of code compiled for one system.
+  // only the files the server needs. The image libraries are left out: the app optimizes no image, and they are
+  // 33 MB of code compiled for one system.
   ...(process.env.LOAM_STANDALONE
-    ? { output: "standalone" as const, outputFileTracingExcludes: { "/*": ["node_modules/sharp/**/*", "node_modules/@img/**/*"] } }
+    ? { output: "standalone" as const, outputFileTracingExcludes: { "/*": ["node_modules/sharp/**/*", "node_modules/@img/**/*", "node_modules/@next/safe-image-optimization*/**/*"] } }
     : {}),
 };
 

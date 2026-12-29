@@ -137,6 +137,10 @@ export function securitySuite(env) {
       assert.equal((await fetch(`${env.app.url}/api/chats`)).headers.get("content-security-policy"), null);
     });
 
+    it("the server optimizes no image: the endpoint for it is off", async () => {
+      assert.equal((await fetch(`${env.app.url}/_next/image?url=%2Ficon.png&w=64&q=75`)).status, 404);
+    });
+
     it("the database stays in the data directory the app was given", async () => {
       assert.ok(statSync(env.app.dbPath).isFile());
       assert.ok(env.app.dataDir.startsWith(os.tmpdir()) || env.app.dataDir.startsWith("/private" + os.tmpdir()), "tests must not touch data/");

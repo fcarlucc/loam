@@ -26,6 +26,11 @@ things work.
   that it is stopping Ollama, which can take a few seconds.
 - **A very long chat** (over a thousand messages in a row) can be deleted.
 
+### Security
+
+- Next.js 16.5.3 and newer versions of the libraries that had known vulnerabilities. Next's image service, which Loam
+  never used, is now off.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
