@@ -64,7 +64,7 @@ for (const link of previews) {
   });
 }
 
-// Static contour lines echo the layers in the app icon.
+// The ground of the icon, in layers: red where the light falls, graphite below, and the seed above it.
 const terrain = document.getElementById("terrain");
 function drawTerrain() {
   const scale = Math.min(devicePixelRatio, 2);
@@ -76,7 +76,9 @@ function drawTerrain() {
   ctx.scale(scale, scale);
   ctx.lineWidth = 0.85;
   for (let i = 0; i < 86; i++) {
-    ctx.strokeStyle = "rgba(255,87,61," + (0.18 + 0.36 * Math.sin(i / 86 * Math.PI)) + ")";
+    const depth = i / 86;
+    const mix = (red, gray) => Math.round(red + (gray - red) * depth);
+    ctx.strokeStyle = `rgba(${mix(255, 116)},${mix(77, 117)},${mix(66, 126)},${0.6 - 0.36 * depth})`;
     ctx.beginPath();
     for (let x = 0; x <= w + 2; x += 2) {
       const t = x / w;
@@ -87,5 +89,14 @@ function drawTerrain() {
     }
     ctx.stroke();
   }
+  if (w < 800) return; // no room for the seed beside the title
+  const [x, y, size] = [w * 0.79, h * 0.275, 30];
+  const seed = ctx.createLinearGradient(0, y - size, 0, y + size);
+  seed.addColorStop(0, "#a3a4ad");
+  seed.addColorStop(1, "#74757e");
+  ctx.fillStyle = seed;
+  ctx.beginPath();
+  ctx.arc(x, y, size, 0, 2 * Math.PI);
+  ctx.fill();
 }
 new ResizeObserver(drawTerrain).observe(terrain);
