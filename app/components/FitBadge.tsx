@@ -7,10 +7,10 @@ const tone: Record<Fit, string> = {
   "too-big": "text-danger line-through decoration-1",
 };
 
-// How well a model fits this computer's memory, or its graphics card's (see fitFor).
-export function FitBadge({ fit }: { fit: Fit }) {
+// How well a model should run on this computer (see fitFor), or did when it was measured here.
+export function FitBadge({ fit, measured = false }: { fit: Fit; measured?: boolean }) {
   return (
-    <span title="An estimate from the model's size, not a measurement" className={`shrink-0 text-[11px] font-medium ${tone[fit]}`}>
+    <span title={measured ? "From the speed you measured here" : "An estimate from the model's size and this computer, not a measurement"} className={`shrink-0 text-[11px] font-medium ${tone[fit]}`}>
       {FIT_LABEL[fit]}
     </span>
   );

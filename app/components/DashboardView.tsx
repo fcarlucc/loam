@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type BenchmarkEvent, isUnsteady, MODES } from "@/lib/benchmark";
 import type { BenchmarkMode, Spread } from "@/lib/benchmark-types";
+import { type CatalogModel, memoryFor, SLOW_TOKENS_PER_SECOND } from "@/lib/catalog";
+import { isSlow, quickerModel } from "@/lib/discover";
 import { formatTokens } from "@/lib/format";
 import { readNdjson } from "@/lib/ndjson";
 import type { BenchmarkResult, EngineModels, ModelChoice, Usage } from "@/lib/types";
 import { type Bar, BarChart } from "./BarChart";
 import { MenuIcon, XIcon } from "./icons";
 import { ShareDialog } from "./ShareDialog";
+import { machineName, useSystemInfo } from "./useSystemInfo";
 
 const DAY = 24 * 3600 * 1000;
 const localDay = (t: number) => {
@@ -149,12 +152,14 @@ export function DashboardView({
   engines,
   tab,
   onTab,
+  onDiscover,
   onClose,
   onOpenSidebar,
 }: {
   engines: EngineModels[];
   tab: DashboardTab;
   onTab: (tab: DashboardTab) => void;
+  onDiscover: () => void;
   onClose: () => void;
   onOpenSidebar: () => void;
 }) {
@@ -165,6 +170,8 @@ export function DashboardView({
   const engineName = (id: string) => engines.find((e) => e.id === id)?.name ?? id;
   const labelOf = (engine: string, model: string, all: { engine: string }[]) =>
     new Set(all.map((x) => x.engine)).size > 1 ? `${model} · ${engineName(engine)}` : model;
+  const system = useSystemInfo();
+  const memory = system ? memoryFor(system) : null;
   const [usage, setUsage] = useState<Usage | null>(null);
   const [loadedAt, setLoadedAt] = useState(0); // "today" for the chart: when the data was loaded
   const [results, setResults] = useState<BenchmarkResult[]>([]);
@@ -274,6 +281,15 @@ export function DashboardView({
   const fastest = Math.max(...latest.map((r) => r.details?.generation?.max ?? r.tokensPerSecond), 0);
   const share = (n: number) => `${fastest > 0 ? (n / fastest) * 100 : 0}%`;
   const ranged = latest.some((r) => (r.details?.generation?.count ?? 0) > 1);
+  // What to try instead of the models that measured slow, for the engine the catalog's models are downloaded to.
+  const target = engines.find((e) => e.supports.pull && e.online) ?? engines.find((e) => e.supports.pull);
+  const onTarget = latest.filter((r) => r.engine === target?.id);
+  const speeds = new Map(onTarget.map((r) => [r.model, r.tokensPerSecond]));
+  const advice = new Map<string, { quicker: CatalogModel; slow: string[] }>(); // by the model suggested
+  for (const r of memory && target ? onTarget.filter((r) => isSlow(r.tokensPerSecond)) : []) {
+    const quicker = quickerModel(r.model, { memory: memory!, installed: target!.models, speeds });
+    if (quicker) advice.set(quicker.name, { quicker, slow: [...(advice.get(quicker.name)?.slow ?? []), r.model] });
+  }
   const unsteady = latest.filter((r) => isUnsteady(r.details?.generation ?? null));
 
   return (
@@ -496,6 +512,23 @@ export function DashboardView({
                   ))}
                 </figure>
               )}
+
+              {progress === null &&
+                [...advice.values()].map(({ quicker, slow }) => (
+                  <div key={quicker.name} role="note" aria-label="A quicker model" className="flex flex-col items-start gap-2 rounded-xl border border-border px-4 py-3 text-sm">
+                    <p>
+                      <span className="font-mono text-[13px]">{slow.join(", ")}</span> wrote fewer than {SLOW_TOKENS_PER_SECOND} tokens a second here.{" "}
+                      <span className="font-medium">{quicker.label}</span> should be quicker on this {machineName(system)}
+                      {speeds.has(quicker.name) ? `: you measured ${speeds.get(quicker.name)} tok/s.` : " (an estimate)."}
+                      {target?.models.includes(quicker.name) && (speeds.has(quicker.name) ? " It is installed." : " It is installed: tick it above to measure it.")}
+                    </p>
+                    {!target?.models.includes(quicker.name) && (
+                      <button onClick={onDiscover} className="rounded-lg border border-border px-3 py-1.5 hover:border-accent">
+                        See it in Discover models
+                      </button>
+                    )}
+                  </div>
+                ))}
 
               {latest.length > 0 && (
                 <button

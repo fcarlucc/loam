@@ -11,6 +11,15 @@ things work.
 - **Keep your models on another disk**, if you want to: choose it in Models & memory, and take the models from one computer
   to another without downloading them again. Until you do, they stay on this computer as before, and you can go back at any
   time. Loam says when the disk isn't connected instead of starting without your models. It works where Loam starts Ollama.
+- **More models to choose from**: Gemma 4 26B, a large model that reads only a part of itself for each word, and on Macs with
+  Apple silicon the Gemma 4 builds made for them.
+- **A quicker model, when one is slow**: if a benchmark finds a model under 10 tokens a second, Loam says which one from its
+  list to try instead.
+
+### Changed
+
+- **On a Mac, "Runs well" takes the chip into account**: a large model that fits in memory but would answer slowly is now
+  said to run slowly. A speed you measured yourself counts more than the estimate.
 
 ## [0.3.0] - 2026-12-29
 

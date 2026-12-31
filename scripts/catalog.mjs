@@ -31,9 +31,10 @@ if (named.length) {
   const { models, checked } = JSON.parse(readFileSync(new URL("../lib/catalog.json", import.meta.url), "utf8"));
   const wrong = await Promise.all(
     models.map(async (m) => {
+      // The builds for MLX leave some fields empty, and write the quantization in small letters.
       try {
         const now = await facts(m.name);
-        return ["parameters", "quantization", "sizeGb"].filter((k) => m[k] !== now[k]).map((k) => `${m.name}: ${k} is ${now[k]} in the registry, ${m[k]} here`);
+        return ["parameters", "quantization", "sizeGb"].filter((k) => now[k] && String(m[k]).toUpperCase() !== String(now[k]).toUpperCase()).map((k) => `${m.name}: ${k} is ${now[k]} in the registry, ${m[k]} here`);
       } catch (e) {
         return [`${m.name}: ${e.message}`];
       }

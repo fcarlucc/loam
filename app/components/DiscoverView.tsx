@@ -33,8 +33,8 @@ function Filter({ label, value, options, onChange }: { label: string; value: str
 }
 
 // Which model can this computer run, and which one for what: the catalog that ships with the app, judged against
-// this computer's memory. How well a model fits is an estimate and says so; a speed is shown only if the
-// benchmark measured it here.
+// this computer. How well a model runs is an estimate and says so, until the benchmark measured it here: then its
+// speed is shown, and decides whether it is slow.
 export function DiscoverView({
   engines,
   onChoose,
@@ -55,7 +55,8 @@ export function DiscoverView({
   const [results, setResults] = useState<BenchmarkResult[]>([]);
   // The catalog's names are Ollama's: models are downloaded to it, and looked for in it.
   const engine = engines.find((e) => e.supports.pull && e.online) ?? engines.find((e) => e.supports.pull);
-  const models = discover(CATALOG, memory, filters);
+  const speeds = new Map(results.filter((r) => r.engine === engine?.id).map((r) => [r.model, measured(results, r.engine, r.model)!.tokensPerSecond]));
+  const models = discover(CATALOG, memory, filters, speeds);
   const filtered = Object.values(filters).some(Boolean);
 
   useEffect(() => {
@@ -96,8 +97,8 @@ export function DiscoverView({
             <h2 className="text-lg font-semibold tracking-tight">Models for this {machineName(system)}</h2>
             {system && memory && <p className="mt-1 text-sm text-muted">{describeSystem(system, memory)}</p>}
             <p className="mt-1 text-xs text-muted">
-              How well a model runs is estimated from its size; a speed is shown only where you measured it with the benchmark. The list
-              comes with Loam: nothing is fetched to show it.
+              How well a model runs is estimated from its size and this {machineName(system)}, until you measure it with the
+              benchmark: a speed is shown only where you did. The list comes with Loam: nothing is fetched to show it.
             </p>
           </div>
 
@@ -133,8 +134,8 @@ export function DiscoverView({
                     </p>
                     {m.fit && memory && (
                       <p className="text-sm text-muted">
-                        <FitBadge fit={m.fit} /> <span className="text-xs">(estimate)</span>: needs about {Math.round(neededGb(m.sizeGb))} GB of memory while
-                        running{m.fit === "good" ? "." : `; ${fitDetail(m.fit, memory)}`}
+                        <FitBadge fit={m.fit} measured={m.judged === "measured"} /> <span className="text-xs">({m.judged === "measured" ? "measured here" : "estimate"})</span>: needs about {Math.round(neededGb(m.sizeGb))} GB of memory while
+                        running{m.fit === "good" || m.judged === "measured" ? "." : `; ${fitDetail(m.fit, memory)}`}
                       </p>
                     )}
                     {speed && (

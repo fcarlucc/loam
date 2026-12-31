@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fitDetail, fitFor, isValidModelName, memoryFor, neededGb, normalizeModelName } from "@/lib/catalog";
+import { catalogModel, fitDetail, fitFor, isValidModelName, memoryFor, neededGb, normalizeModelName } from "@/lib/catalog";
 import { readNdjson } from "@/lib/ndjson";
 import { machineName, useSystemInfo } from "./useSystemInfo";
 
@@ -38,6 +38,7 @@ export function InstallDialog({
   }, []);
 
   const trimmed = name.trim();
+  const fit = sizeGb && memory ? fitFor({ sizeGb, mixture: catalogModel(trimmed)?.mixture }, memory) : null;
   const validName = isValidModelName(trimmed);
 
   async function download() {
@@ -140,12 +141,12 @@ export function InstallDialog({
               It isn&apos;t installed yet. {sizeGb ? `The download is about ${sizeGb} GB` : "The download can be several GB"} and is
               stored on this {machineName(system)}. It runs fully locally.
             </p>
-            {sizeGb && memory && (
-              <p className={`mt-2 text-sm ${fitFor(sizeGb, memory) === "good" ? "text-muted" : "text-danger"}`}>
+            {sizeGb && memory && fit && (
+              <p className={`mt-2 text-sm ${fit === "good" ? "text-muted" : "text-danger"}`}>
                 {memory.kind === "gpu"
                   ? `Your graphics card has ${Math.round(memory.gpuGb)} GB of memory (the computer ${memory.ramGb} GB)`
                   : `Your ${machineName(system)} has ${memory.ramGb} GB of memory`}{" "}
-                and this model needs about {Math.round(neededGb(sizeGb))} GB while running: {fitDetail(fitFor(sizeGb, memory), memory)}
+                and this model needs about {Math.round(neededGb(sizeGb))} GB while running: {fitDetail(fit, memory)}
               </p>
             )}
           </div>
