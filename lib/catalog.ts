@@ -77,8 +77,9 @@ export const SLOW_TOKENS_PER_SECOND = 10;
 const quickGb = (gbPerSecond: number) => (gbPerSecond * 0.7) / SLOW_TOKENS_PER_SECOND;
 
 // Will this model run on this computer? An estimate from its download size, and on a Mac from the chip: nothing is
-// measured, and the thresholds are rules of thumb. A size alone is taken for a model that isn't a mixture of experts. "Runs slowly" and "runs well" say what to expect, not how many tokens
-// a second (the benchmark measures that).
+// measured, and the thresholds are rules of thumb. A size alone is taken for a model that isn't a mixture of
+// experts. "Runs slowly" and "runs well" say what to expect, not how many tokens a second (the benchmark measures
+// that).
 export type Fit = "good" | "tight" | "slow" | "too-big";
 export function fitFor(model: number | Pick<CatalogModel, "sizeGb" | "mixture">, memory: ModelMemory): Fit {
   const { sizeGb, mixture = false } = typeof model === "number" ? { sizeGb: model } : model;

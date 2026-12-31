@@ -97,8 +97,8 @@ export function DiscoverView({
             <h2 className="text-lg font-semibold tracking-tight">Models for this {machineName(system)}</h2>
             {system && memory && <p className="mt-1 text-sm text-muted">{describeSystem(system, memory)}</p>}
             <p className="mt-1 text-xs text-muted">
-              How well a model runs is estimated from its size and this {machineName(system)}, until you measure it with the benchmark: a speed is shown only where you did. The list
-              comes with Loam: nothing is fetched to show it.
+              How well a model runs is estimated from its size and this {machineName(system)}, until you measure it with the
+              benchmark: a speed is shown only where you did. The list comes with Loam: nothing is fetched to show it.
             </p>
           </div>
 

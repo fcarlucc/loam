@@ -44,8 +44,8 @@ export function starterModels(memory: ModelMemory, catalog: CatalogModel[] = CAT
 }
 
 // The model a new user starts with, when several are there and none was chosen before: the largest that should
-// run well on this computer; if none does, the smallest that at least fits without being slow, then the smallest. A model whose size its engine doesn't tell comes after
-// those that are known. Null when none can chat.
+// run well on this computer; if none does, the smallest that is only a tight fit, then the smallest of all. A model
+// whose size its engine doesn't tell comes after those that are known. Null when none can chat.
 export type SizedModel = ModelChoice & { bytes?: number | null };
 export function suggestModel(models: SizedModel[], memory: ModelMemory): ModelChoice | null {
   const chat = models.filter((m) => canChat(m.model));
