@@ -6,6 +6,12 @@ things work.
 
 ## [Unreleased]
 
+### Added
+
+- **Keep your models on another disk**, if you want to: choose it in Models & memory, and take the models from one computer
+  to another without downloading them again. Until you do, they stay on this computer as before, and you can go back at any
+  time. Loam says when the disk isn't connected instead of starting without your models. It works where Loam starts Ollama.
+
 ## [0.3.0] - 2026-12-29
 
 The first start updates the database, and Loam 0.2.0 can't open it afterwards. To be able to go back, follow

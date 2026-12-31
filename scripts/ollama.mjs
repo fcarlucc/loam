@@ -7,6 +7,9 @@
 //             launcher's to stop, so on exit its models are unloaded instead, which frees the memory.
 //   none      --no-ollama: Ollama is left exactly as it is.
 //
+// If the user has chosen another folder for the models (scripts/model-storage.mjs), Ollama is run as in `serve`
+// whenever it is Loam's to start: Homebrew's service can't be told about a folder.
+//
 // The mode is chosen by looking at the machine; LOAM_OLLAMA=brew|serve|external forces one, and
 // LOAM_OLLAMA_BIN names the `ollama` command when it isn't on the PATH.
 import { spawn, spawnSync } from "node:child_process";
@@ -15,6 +18,7 @@ import net from "node:net";
 import os from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { folderState, readChoice, serveEnv, stateMessage } from "./model-storage.mjs";
 
 const KEEPER = fileURLToPath(new URL("./ollama-keeper.mjs", import.meta.url));
 const WATCH = fileURLToPath(new URL("./ollama-watch.mjs", import.meta.url));
@@ -62,9 +66,11 @@ export function findOllama(env = process.env, platform = process.platform) {
 
 // Which mode fits: `disabled` is --no-ollama, `forced` is LOAM_OLLAMA, `brew` whether Homebrew's formula is
 // installed, `up` whether something answers at `url` already, `bin` the `ollama` command if there is one.
-export function chooseMode({ disabled, forced, url, brew, up, bin }) {
+// `folder` is whether the user has chosen a folder for the models.
+export function chooseMode({ disabled, forced, url, brew, up, bin, folder = false }) {
   if (disabled) return "none";
   if (forced) return forced;
+  if (folder && brew && bin && isHomebrewUrl(url)) return "serve"; // start() stops the service first
   if (brew && isHomebrewUrl(url)) return "brew";
   if (up) return "external";
   if (bin && isLoopbackUrl(url)) return "serve";
@@ -133,8 +139,12 @@ export async function earlierWatchers({ dir = os.tmpdir(), timeout = 20_000, eve
   } catch {} // a folder that can't be read must not keep the app from starting
 }
 
-// Sets up Ollama for one run of the launcher. `log` prints a line for the user.
-export async function createOllama({ url, disabled, log }) {
+// Can the folder of the models be chosen in the app? "live": Ollama only has to be started again. "restart": Loam
+// has to be, as Homebrew's service is in use. "no": Ollama isn't started by Loam, or how was forced.
+export const storageSupport = ({ mode, forced, bin }) => (mode === "serve" ? "live" : mode === "brew" && !forced && bin ? "restart" : "no");
+
+// Sets up Ollama for one run of the launcher. `log` prints a line for the user, `isUp` is replaceable in tests.
+export async function createOllama({ url, disabled, log, isUp: up = isUp }) {
   const forcedRaw = process.env.LOAM_OLLAMA?.trim().toLowerCase();
   if (forcedRaw && !FORCED.includes(forcedRaw)) {
     log(`LOAM_OLLAMA=${process.env.LOAM_OLLAMA} isn't one of ${FORCED.join(", ")}: ignored.`);
@@ -142,36 +152,53 @@ export async function createOllama({ url, disabled, log }) {
   const forced = FORCED.includes(forcedRaw) ? forcedRaw : undefined;
   const bin = findOllama();
   const brew = brewFormulaInstalled();
-  const mode = chooseMode({ disabled, forced, url, brew, up: disabled || forced ? false : await isUp(url), bin });
+  // The chosen folder, or why there is none to be used: { choice } or { choice, error }. Read again at every start
+  // of Ollama, as the app may have changed it.
+  function storage() {
+    try {
+      const choice = readChoice();
+      const error = choice && stateMessage(folderState(choice), choice.folder);
+      return error ? { choice, error } : { choice };
+    } catch (e) {
+      return { choice: null, error: e.message };
+    }
+  }
+  const chosen = disabled ? { choice: null } : storage();
+  const folder = !!(chosen.choice || chosen.error);
+  let mode = chooseMode({ disabled, forced, url, brew, up: disabled || forced ? false : await up(url), bin, folder });
 
   let keeper = null; // the process that runs `ollama serve`
   let watch = null; // brew mode: the process that stops the service if this one is killed outright
   let control = null; // { server, dir, path }: how the app asks for a start or a stop
+  // Is `ollama serve` run in place of Homebrew's service, for the sake of the folder?
+  const replacing = folder && mode === "serve" && !forced && brew && isHomebrewUrl(url);
   let done = false; // stopped for good: the launcher is exiting
 
   const brewService = (action, stdio = "inherit") => spawnSync("brew", ["services", action, "ollama"], { stdio }).status === 0;
 
+  // Runs `ollama serve`. Returns what kept it from being started, for the user, or null.
   function serve() {
-    if (keeper && !exited(keeper)) return true;
-    if (!isLoopbackUrl(url)) {
-      log(`${url} is on another machine: Ollama is only ever started on this one.`);
-      return false;
-    }
-    if (!bin) {
-      log("Could not find the `ollama` command: install Ollama, or set LOAM_OLLAMA_BIN to where it is.");
-      return false;
-    }
+    if (keeper && !exited(keeper)) return null;
+    const refused = (message) => {
+      log(message);
+      return message;
+    };
+    if (!isLoopbackUrl(url)) return refused(`${url} is on another machine: Ollama is only ever started on this one.`);
+    if (!bin) return refused("Could not find the `ollama` command: install Ollama, or set LOAM_OLLAMA_BIN to where it is.");
+    const { choice, error } = storage();
+    // Never with the models of this computer instead: they would look like the others had gone.
+    if (error) return refused(error);
     const u = new URL(url);
     // Ollama binds where OLLAMA_HOST says: the address the app uses, which is on this machine.
     const host = `${u.hostname === "localhost" ? "127.0.0.1" : u.hostname}:${u.port || (u.protocol === "https:" ? "443" : "80")}`;
-    const child = spawn(process.execPath, [KEEPER, bin], { stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, OLLAMA_HOST: host } });
+    const child = spawn(process.execPath, [KEEPER, bin], { stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, ...serveEnv(choice, { homebrew: replacing }), OLLAMA_HOST: host } });
     child.stdin.on("error", () => {});
     child.on("error", () => {});
     child.on("exit", () => {
       if (keeper === child) keeper = null;
     });
     keeper = child;
-    return true;
+    return null;
   }
 
   // Ends `ollama serve` and resolves once it is gone. The keeper does the work: it also escalates to a kill.
@@ -205,7 +232,10 @@ export async function createOllama({ url, disabled, log }) {
         } catch {}
         let reply = { ok: false, error: "Invalid action" };
         if (done) reply = { ok: false, error: "The app is shutting down" };
-        else if (action === "start") reply = serve() ? { ok: true } : { ok: false, error: "Ollama can't be started here: see the terminal" };
+        else if (action === "start") {
+          const error = serve();
+          reply = error ? { ok: false, error } : { ok: true };
+        }
         else if (action === "stop") reply = (await endServe()) ? { ok: true } : { ok: false, error: "Ollama didn't stop" };
         socket.end(`${JSON.stringify(reply)}\n`);
       });
@@ -216,7 +246,20 @@ export async function createOllama({ url, disabled, log }) {
     control = { server, dir, path };
   }
 
+  // With a folder chosen, Homebrew's service makes way for the `ollama serve` that uses it. Loam treats that service
+  // as its own anyway: without the folder it would restart it now, and stop it on exit.
+  async function replaceService() {
+    await earlierWatchers({ onWait: () => log("Waiting for the Ollama of the previous session to stop…") });
+    if (!(await up(url))) return;
+    log("Stopping Homebrew's Ollama: it can't use the folder you chose for the models…");
+    await runApart("brew", ["services", "stop", "ollama"]);
+    for (let i = 0; i < 25 && (await up(url)); i++) await new Promise((r) => setTimeout(r, 200));
+    if (await up(url)) mode = "external"; // some other Ollama
+  }
+
   async function start() {
+    if (replacing) await replaceService();
+    if (folder && mode !== "serve" && mode !== "none") log("The folder you chose for the models isn't used: this Ollama isn't started by Loam. Quit it and start Loam again.");
     if (mode === "brew") {
       await earlierWatchers({ onWait: () => log("Waiting for the Ollama of the previous session to stop…") });
       // The file is named after the watcher, which therefore can't be told its name in advance.
@@ -227,19 +270,20 @@ export async function createOllama({ url, disabled, log }) {
         if (watch.pid) writeFileSync(watchFile(os.tmpdir(), watch.pid, process.pid), "", { flag: "wx", mode: 0o600 });
       } catch {}
       watch.unref();
-      if (await isUp(url)) log("Ollama was already running (maybe left over from a previous session): restarting it.");
+      if (await up(url)) log("Ollama was already running (maybe left over from a previous session): restarting it.");
       log("Starting Ollama…");
       if (!brewService("restart")) log("Could not start Ollama via brew: the app will start anyway, use the button in the UI.");
     } else if (mode === "serve") {
       listen();
-      log("Starting Ollama…");
+      if (chosen.choice && !chosen.error) log(`Models are in ${chosen.choice.folder}.`);
+      if (!chosen.error) log("Starting Ollama…");
       serve();
-      if (process.platform === "linux" && existsSync("/usr/share/ollama/.ollama/models") && !existsSync(join(os.homedir(), ".ollama", "models"))) {
+      if (!folder && process.platform === "linux" && existsSync("/usr/share/ollama/.ollama/models") && !existsSync(join(os.homedir(), ".ollama", "models"))) {
         log("Models downloaded by Ollama's system service are stored for that service only: start it (sudo systemctl start ollama) to use them.");
       }
     } else if (mode === "external") {
       log(
-        (await isUp(url))
+        (await up(url))
           ? "Ollama is already running: the app uses it and leaves it running, and unloads its models on exit."
           : "Ollama isn't running, and there is no `ollama` command to start it with: start it yourself.",
       );
@@ -248,9 +292,10 @@ export async function createOllama({ url, disabled, log }) {
 
   // What Next needs to know (see lib/ollama-power.ts): how the power switch works here, if it does.
   function env() {
-    if (mode === "serve") return { LOAM_OLLAMA_POWER: "launcher", LOAM_OLLAMA_CONTROL: control?.path ?? "", LOAM_OLLAMA_URL: url };
+    const support = { LOAM_OLLAMA_STORAGE: storageSupport({ mode, forced, bin }) };
+    if (mode === "serve") return { ...support, LOAM_OLLAMA_POWER: "launcher", LOAM_OLLAMA_CONTROL: control?.path ?? "", LOAM_OLLAMA_URL: url };
     // Homebrew's service can be switched from the app whoever started it.
-    return { LOAM_OLLAMA_POWER: mode === "brew" || brew ? "brew" : "none", ...(ollamaMissing({ url, brew, bin }) ? { LOAM_OLLAMA_MISSING: "1" } : {}) };
+    return { ...support, LOAM_OLLAMA_POWER: mode === "brew" || brew ? "brew" : "none", ...(ollamaMissing({ url, brew, bin }) ? { LOAM_OLLAMA_MISSING: "1" } : {}) };
   }
 
   // Frees the memory of an Ollama that stays up. On this machine only: a remote one may serve other people.
@@ -299,5 +344,13 @@ export async function createOllama({ url, disabled, log }) {
     cleanup();
   }
 
-  return { mode, start, env, stop, stopNow };
+  return {
+    get mode() {
+      return mode;
+    },
+    start,
+    env,
+    stop,
+    stopNow,
+  };
 }

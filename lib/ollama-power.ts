@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import net from "node:net";
+import type { Engine } from "./engines/types";
 import { isHomebrewOllamaUrl, isLoopbackUrl } from "./engines/presets";
 
 // Starting and stopping Ollama from the app. How depends on how Ollama is installed, which the launcher
@@ -72,4 +73,19 @@ function askLauncher(action: "start" | "stop") {
 // Asks for a start or a stop; the caller then waits until Ollama answers, or stops answering.
 export function powerOllama(action: "start" | "stop") {
   return powerKind() === "launcher" ? askLauncher(action) : brew(action);
+}
+
+export class TookTooLong extends Error {}
+
+// The same, and waits until the engine answers (or stops answering). Returns its status.
+export async function switchOllama(engine: Engine, action: "start" | "stop") {
+  await powerOllama(action);
+  const running = action === "start";
+  const deadline = Date.now() + (running ? 20000 : 8000);
+  while (Date.now() < deadline) {
+    const status = await engine.status();
+    if (status.running === running) return status;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  throw new TookTooLong(running ? "Ollama didn't start within 20 seconds" : "Ollama didn't stop within 8 seconds");
 }

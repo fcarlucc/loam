@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { PowerIcon } from "./icons";
 
-type Status = { running: boolean; version?: string; host?: string };
+type Status = { running: boolean; version?: string; host?: string; problem?: string };
 
 // `onPowered` runs once a start or stop has finished, whether or not it worked.
 export function useOllamaStatus(onPowered?: () => void) {
@@ -60,9 +60,19 @@ export function useOllamaStatus(onPowered?: () => void) {
   return { status, busy, error, power };
 }
 
+// Why the last start or stop failed, or why Ollama can't be started: the disk with the models isn't connected.
+export function PowerProblem({ state: { status, busy, error } }: { state: ReturnType<typeof useOllamaStatus> }) {
+  const text = error ?? (busy ? null : status?.problem);
+  return text ? (
+    <p role="alert" className="mt-2 break-words text-xs text-danger">
+      {text}
+    </p>
+  ) : null;
+}
+
 // The card for an install with the built-in Ollama alone (see EngineStatus for several engines).
 export function OllamaStatus({ state }: { state: ReturnType<typeof useOllamaStatus> }) {
-  const { status, busy, error, power } = state;
+  const { status, busy, power } = state;
   const running = status?.running ?? false;
   const loading = status === null;
 
@@ -92,11 +102,7 @@ export function OllamaStatus({ state }: { state: ReturnType<typeof useOllamaStat
           <PowerIcon width={16} height={16} />
         </button>
       </div>
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-danger">
-          {error}
-        </p>
-      )}
+      <PowerProblem state={state} />
     </div>
   );
 }

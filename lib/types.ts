@@ -156,3 +156,15 @@ export type BenchmarkResult = {
   protocol: number; // how it was measured (see lib/benchmark.ts)
   details: BenchmarkDetails | null; // what was measured beyond the figures above, which are its medians
 };
+
+// Where the built-in Ollama keeps its models (GET /api/ollama/storage).
+export type ModelStorage = {
+  applies: "live" | "restart" | "no"; // a new choice counts at once, after Loam is started again, or not here
+  folder: string | null; // the chosen folder, in use only if `applies` is "live"; null is Ollama's own
+  external: boolean; // the chosen folder is on another disk
+  ownFolder: string | null; // Ollama's own, where Loam knows it
+  ownFromEnv: boolean; // it was set with OLLAMA_MODELS, so it may be anywhere
+  problem: string | null; // why the chosen folder can't be used now
+  freeBytes: number | null; // where the models in use are
+  disks: { name: string; path: string; freeBytes: number | null }[];
+};

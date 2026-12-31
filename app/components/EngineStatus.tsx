@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { BUILTIN_OLLAMA_ID } from "@/lib/engines/presets";
 import type { EngineModels } from "@/lib/types";
 import { PowerIcon } from "./icons";
-import { OllamaStatus, type useOllamaStatus } from "./OllamaStatus";
+import { OllamaStatus, PowerProblem, type useOllamaStatus } from "./OllamaStatus";
 
 // The layout the card had last time (how many engines, and whether Ollama's power line was there), so the
 // page opens with the right one before /api/models answers: the summary card and the single-engine card
@@ -58,7 +58,7 @@ export function EngineStatus({
 
   if (count < 2) return <OllamaStatus state={ollama} />;
 
-  const { status, busy, error, power } = ollama;
+  const { status, busy, power } = ollama;
   // The built-in Ollama's own status is the fresher one: it is polled more often and updated as soon as a
   // start or stop finishes, while /api/models catches up on its next poll.
   const isRunning = (e: EngineModels) => (e.id === BUILTIN_OLLAMA_ID && status ? status.running : e.online);
@@ -134,11 +134,7 @@ export function EngineStatus({
           </button>
         </div>
       )}
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-danger">
-          {error}
-        </p>
-      )}
+      <PowerProblem state={ollama} />
     </div>
   );
 }

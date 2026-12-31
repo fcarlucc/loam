@@ -6,6 +6,7 @@ import { formatBytes, formatTokens, formatUnload } from "@/lib/format";
 import { KEEP_ALIVE_CHOICES } from "@/lib/settings";
 import type { EngineModels, InstalledModel, LoadedModel, ModelInfo } from "@/lib/types";
 import { TrashIcon, XIcon } from "./icons";
+import { ModelStorageSection } from "./ModelStorage";
 import { describeSystem, machineName, useSystemInfo } from "./useSystemInfo";
 
 const buttonClass =
@@ -223,7 +224,7 @@ export function ModelsDialog({ engine, onClose, onModelsChanged }: { engine: Eng
                 <span className="normal-case tracking-normal">{formatBytes(diskUsed)} on disk</span>
               )}
             </h3>
-            {installed?.length === 0 && <p className="text-sm text-muted">No models installed.</p>}
+            {ollamaRunning && installed?.length === 0 && <p className="text-sm text-muted">No models installed.</p>}
             {installed?.map((m) => {
               const info = details[m.name];
               return (
@@ -305,6 +306,16 @@ export function ModelsDialog({ engine, onClose, onModelsChanged }: { engine: Eng
               );
             })}
           </section>
+
+          {engine.builtin && (
+            <ModelStorageSection
+              running={ollamaRunning}
+              onChanged={() => {
+                void refresh();
+                onModelsChanged();
+              }}
+            />
+          )}
         </div>
       </div>
     </dialog>

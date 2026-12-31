@@ -213,6 +213,23 @@ Only engines on this machine are accepted (`localhost`, `127.0.0.1`, `[::1]`): a
 send your messages over the network. To allow it anyway, start the app with `ALLOW_REMOTE_ENGINES=1`; such engines
 are then marked **Remote**.
 
+#### Models on another disk
+
+Models stay in Ollama's own folder on your computer unless you choose otherwise, in **Models & memory**, under *Where
+models are kept*. Pick an external disk there and Ollama uses it from then on: plug it into another computer with Loam,
+choose it there too, and the same models are ready. Your chats stay on the computer.
+
+- It works in the first two rows of the table. With Homebrew, quit Loam and start it again after choosing: Loam then runs
+  `ollama serve` itself, as the service can't be given a folder. An Ollama that was already running keeps its own folder,
+  which the Ollama app lets you change in its settings.
+- Nothing is copied, moved or deleted. To take along the models you have, copy what is in `~/.ollama/models` to a folder
+  called `ollama-models` on the disk, with Loam closed, and then choose the disk.
+- If the disk isn't connected, Ollama isn't started and Loam says so: connect it and try again, or go back to this
+  computer's models. Stop Ollama before you unplug the disk; there is a button for it.
+- On a folder you chose, Ollama's own clean-up is off, so that it can't delete a copy that isn't finished. Updating a
+  model there can leave its old files behind.
+- A model runs in the computer's memory, not on the disk: a disk saves space, and doesn't make a model faster.
+
 ## Data and configuration
 
 Chats and settings live in one folder, outside the project:

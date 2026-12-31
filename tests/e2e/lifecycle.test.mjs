@@ -8,7 +8,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import net from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { findOllama } from "../../scripts/ollama.mjs";
@@ -283,6 +286,64 @@ for (const flavour of flavours) {
     });
   });
 }
+
+describe("npm run dev with a folder chosen for the models", () => {
+  let folder;
+  before(() => (folder = mkdtempSync(join(tmpdir(), "loam-disk-"))));
+  after(() => rmSync(folder, { recursive: true, force: true }));
+  afterEach(() => killLeftovers());
+
+  it("changes folder while it runs, says when it is gone, and stops Ollama even if killed", LONG, async () => {
+    const url = `http://127.0.0.1:${await freePort()}`;
+    const app = await startApp({ manageOllama: true, detached: true, ollamaUrl: url, env: { LOAM_OLLAMA_BIN: STAND_IN, OLLAMA_MODELS: "" } });
+    apps.push(app);
+    await app.ready(120_000, ["/api/ollama/storage", "/api/ollama/power", "/api/ollama/status", "/api/ollama/pull"]);
+    await waitFor(() => up(url), { timeout: 60_000, what: `Ollama to start\n${app.output}` });
+    const api = apiClient(app.url);
+    const put = (value) => api.json("/api/ollama/storage", { method: "PUT", body: { folder: value } });
+    const power = (action) => api.json("/api/ollama/power", { method: "POST", body: { action } });
+
+    const first = (await api.json("/api/ollama/storage")).data;
+    assert.equal(first.applies, "live");
+    assert.equal(first.folder, null, "this computer's models, until the user chooses");
+
+    // A folder that can't be used changes nothing, and Ollama goes on.
+    assert.equal((await put(join(folder, "nowhere"))).status, 400);
+    assert.equal(await up(url), true);
+
+    const disk = join(folder, "disk");
+    mkdirSync(disk);
+    const changed = await put(disk);
+    assert.equal(changed.status, 200, JSON.stringify(changed.data));
+    assert.equal(changed.data.folder, disk);
+    assert.equal(await up(url), true);
+    assert.ok(existsSync(join(disk, ".served")), "Ollama runs on the folder");
+
+    // The folder goes away: nothing is downloaded to what is left, and Ollama isn't started without it.
+    assert.equal((await power("stop")).status, 200);
+    renameSync(disk, `${disk}-away`);
+    assert.match((await api.json("/api/ollama/status")).data.problem, /isn't there/);
+    assert.equal((await api.json("/api/ollama/pull", { method: "POST", body: { name: "fake:latest" } })).status, 409);
+    const refused = await power("start");
+    assert.equal(refused.status, 500);
+    assert.match(refused.data.error, /isn't there/);
+    assert.equal(await up(url), false);
+    assert.equal(existsSync(disk), false, "the folder isn't made again");
+
+    // Back to this computer without the disk, then to the disk again.
+    const own = await put(null);
+    assert.equal(own.status, 200, JSON.stringify(own.data));
+    assert.equal(own.data.folder, null);
+    assert.equal(await up(url), true);
+    renameSync(`${disk}-away`, disk);
+    assert.equal((await put(disk)).status, 200);
+
+    app.tree = descendants(app.child.pid);
+    process.kill(app.child.pid, "SIGKILL");
+    await waitFor(async () => !(await up(url)), { timeout: 15_000, what: "Ollama to stop" });
+    await waitFor(() => app.tree.every((pid) => !alive(pid)), { timeout: 15_000, what: "every process to exit" });
+  });
+});
 
 describe("npm run dev with an Ollama that was already running", () => {
   let ollama;
