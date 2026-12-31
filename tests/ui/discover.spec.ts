@@ -106,8 +106,8 @@ test("a model that measured slow is called slow, and the benchmark says what to 
   await expect(model(page, "Qwen 3.5 9B")).toContainText("Runs slowly (measured here)");
   await page.getByRole("button", { name: "Usage & benchmark" }).click();
   await page.getByRole("tab", { name: "Benchmark" }).click();
-  const advice = page.getByRole("note", { name: "A quicker model" });
-  await expect(advice.first()).toContainText("qwen3.8:27b, gemma4:31b wrote fewer than 10 tokens a second here. GPT-OSS 20B should be quicker on this Mac (an estimate).");
-  await advice.first().getByRole("button", { name: "See it in Discover models" }).click();
+  const advice = page.getByRole("note", { name: "A quicker model" }).filter({ hasText: "GPT-OSS 20B" });
+  await expect(advice).toContainText("gemma4:31b, qwen3.8:27b wrote fewer than 10 tokens a second here. GPT-OSS 20B should be quicker on this Mac (an estimate).");
+  await advice.getByRole("button", { name: "See it in Discover models" }).click();
   await expect(page.getByRole("heading", { name: "Discover models" })).toBeVisible();
 });

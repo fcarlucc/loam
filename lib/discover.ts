@@ -26,6 +26,8 @@ export function discover(catalog: CatalogModel[], memory: ModelMemory | null, fi
       const fit = memory && fitFor(m, memory);
       const speed = speeds.get(m.name);
       if (speed === undefined || (fit !== "good" && fit !== "slow")) return { ...m, fit, judged: "estimate" };
+      // Slow is said before tight: once it is known not to be slow, what is left to say is how tightly it fits.
+      if (!isSlow(speed) && fitFor({ ...m, mixture: true }, memory!) === "tight") return { ...m, fit: "tight", judged: "estimate" };
       return { ...m, fit: isSlow(speed) ? "slow" : "good", judged: "measured" };
     })
     .sort((a, b) => (a.fit && b.fit ? ORDER[a.fit] - ORDER[b.fit] || b.sizeGb - a.sizeGb : a.sizeGb - b.sizeGb));

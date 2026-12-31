@@ -50,6 +50,8 @@ describe("a speed measured here", () => {
   });
   it("says nothing about memory", () => {
     assert.deepEqual(found("gemma4:26b", 4), ["tight", "estimate"]);
+    assert.deepEqual(found("gemma4:31b", 12), ["tight", "estimate"], "not slow after all, but it still nearly fills the memory");
+    assert.deepEqual(found("gemma4:31b", 6), ["slow", "measured"]);
     assert.deepEqual(found("gpt-oss:120b", 40), ["too-big", "estimate"]);
   });
 });

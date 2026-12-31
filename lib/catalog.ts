@@ -72,8 +72,8 @@ export const modelBudgetGb = (memory: ModelMemory) =>
 const SMALL_GB = 2.5;
 // Below this many tokens a second a reply is slow to wait for, above all when the model reasons first.
 export const SLOW_TOKENS_PER_SECOND = 10;
-// To write one token, a model reads all of its weights. On Apple silicon it gets about 70% of the memory's
-// bandwidth: what llama.cpp measured on these chips (the discussion above) goes from 60 to 80% on most.
+// To write one token, a model reads all of its weights. 70% of the memory's bandwidth is a cautious
+// middle value: in the discussion above most chips reach more with a large file, but not every model does as well.
 const quickGb = (gbPerSecond: number) => (gbPerSecond * 0.7) / SLOW_TOKENS_PER_SECOND;
 
 // Will this model run on this computer? An estimate from its download size, and on a Mac from the chip: nothing is
