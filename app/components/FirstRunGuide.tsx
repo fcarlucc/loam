@@ -122,7 +122,7 @@ export function FirstRunGuide({
                 <span className="text-xs text-muted">{heading}</span>
                 <span className="font-medium">{model.label}</span>
                 <span className="text-sm text-muted">
-                  {model.note}. {model.sizeGb} GB to download. {FIT_LABEL[fitFor(model.sizeGb, memory)]} here (an estimate).
+                  {model.note}. {model.sizeGb} GB to download. {FIT_LABEL[fitFor(model, memory)]} here (an estimate).
                 </span>
               </button>
             ))}

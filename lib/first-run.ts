@@ -1,4 +1,4 @@
-import { CATALOG, type CatalogModel, fitFor, type ModelMemory } from "./catalog.ts";
+import { CATALOG, type CatalogModel, catalogFor, catalogModel, type Fit, fitFor, type ModelMemory } from "./catalog.ts";
 import type { EngineModels, ModelChoice } from "./types";
 
 // Where someone who has no chats yet stands, and so what the empty chat should help with. Null when there is
@@ -35,8 +35,8 @@ export function firstRun({ engines, chats, ollamaMissing }: { engines: EngineMod
 // largest that should run well. One when they are the same, or when nothing should run well.
 const QUICK_GB = 3;
 export function starterModels(memory: ModelMemory, catalog: CatalogModel[] = CATALOG): { quick: CatalogModel; best: CatalogModel | null } {
-  const bySize = [...catalog].sort((a, b) => a.sizeGb - b.sizeGb);
-  const good = bySize.filter((m) => fitFor(m.sizeGb, memory) === "good");
+  const bySize = [...catalogFor(memory, catalog)].sort((a, b) => a.sizeGb - b.sizeGb);
+  const good = bySize.filter((m) => fitFor(m, memory) === "good");
   const quick = good.filter((m) => m.sizeGb <= QUICK_GB).at(-1) ?? good[0] ?? bySize[0];
   // A model for one kind of work isn't where to start.
   const best = good.filter((m) => m.sizeGb > quick.sizeGb && m.goodFor.includes("chat")).at(-1) ?? null;
@@ -44,13 +44,13 @@ export function starterModels(memory: ModelMemory, catalog: CatalogModel[] = CAT
 }
 
 // The model a new user starts with, when several are there and none was chosen before: the largest that should
-// run well on this computer; if none does, the smallest. A model whose size its engine doesn't tell comes after
+// run well on this computer; if none does, the smallest that at least fits without being slow, then the smallest. A model whose size its engine doesn't tell comes after
 // those that are known. Null when none can chat.
 export type SizedModel = ModelChoice & { bytes?: number | null };
 export function suggestModel(models: SizedModel[], memory: ModelMemory): ModelChoice | null {
   const chat = models.filter((m) => canChat(m.model));
   const known = chat.filter((m) => m.bytes).sort((a, b) => a.bytes! - b.bytes!);
-  const good = known.filter((m) => fitFor(m.bytes! / 1e9, memory) === "good");
-  const pick = good.at(-1) ?? known[0] ?? chat[0];
+  const fitting = (fit: Fit) => known.filter((m) => fitFor({ sizeGb: m.bytes! / 1e9, mixture: catalogModel(m.model)?.mixture }, memory) === fit);
+  const pick = fitting("good").at(-1) ?? fitting("tight")[0] ?? known[0] ?? chat[0];
   return pick ? { engine: pick.engine, model: pick.model } : null;
 }

@@ -47,14 +47,17 @@ describe("the models offered to start with", () => {
   it("are a quick one and the largest that runs well here, for every size of computer", () => {
     for (const memory of [mac(8), mac(16), mac(32), mac(64), mac(128), { kind: "gpu", ramGb: 32, gpuGb: 12 }, { kind: "cpu", ramGb: 16 }]) {
       const { quick, best } = starterModels(memory);
-      assert.equal(fitFor(quick.sizeGb, memory), "good", JSON.stringify(memory));
+      assert.equal(fitFor(quick, memory), "good", JSON.stringify(memory));
       if (best) {
-        assert.equal(fitFor(best.sizeGb, memory), "good");
+        assert.equal(fitFor(best, memory), "good");
         assert.ok(best.sizeGb > quick.sizeGb);
         assert.ok(best.goodFor.includes("chat"), `${best.name} is for one kind of work`);
       }
     }
     assert.ok(starterModels(mac(64)).best.sizeGb > starterModels(mac(16)).best.sizeGb);
+  });
+  it("leave out what would be slow on this chip", () => {
+    assert.equal(starterModels({ ...mac(32), gbPerSecond: 200 }).best.name, "gpt-oss:20b");
   });
   it("are one, the smallest, where nothing runs well", () => {
     assert.deepEqual([starterModels(mac(4)).quick.name, starterModels(mac(4)).best], ["lfm3:1.7b", null]);
@@ -69,6 +72,11 @@ describe("the model selected when none was used before", () => {
   });
   it("is the smallest when none runs well", () => {
     assert.equal(pick([m("huge", 43), m("large", 20)], mac(8)), "large");
+  });
+  it("isn't a large one that would be slow here, if another fits", () => {
+    const m2pro = { ...mac(32), gbPerSecond: 200 };
+    assert.equal(pick([m("qwen3.8:27b", 17.7), m("qwen3.5:9b", 6.6)], m2pro), "qwen3.5:9b");
+    assert.equal(pick([m("qwen3.8:27b", 17.7), m("gemma4:26b", 18.7)], m2pro), "gemma4:26b", "a mixture of experts, though it is larger");
   });
   it("is never one that only makes embeddings, if there is another", () => {
     assert.equal(pick([m("nomic-embed-text", 0.3), m("unknown", null)], mac(16)), "unknown");

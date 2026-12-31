@@ -34,7 +34,7 @@ describe("the model catalog", () => {
 
   it("has something that runs well on a small computer, with or without a graphics card", () => {
     for (const memory of [{ kind: "unified", ramGb: 8 }, { kind: "cpu", ramGb: 8 }, { kind: "gpu", ramGb: 16, gpuGb: 6 }]) {
-      assert.ok(catalog.models.some((m) => fitFor(m.sizeGb, memory) === "good"), JSON.stringify(memory));
+      assert.ok(catalog.models.some((m) => fitFor(m, memory) === "good"), JSON.stringify(memory));
     }
   });
 
@@ -42,7 +42,7 @@ describe("the model catalog", () => {
     const [first] = catalog.models;
     const broken = (change) => problems({ ...catalog, models: [{ ...first, ...change }] });
     assert.equal(broken({}).length, 0);
-    for (const change of [{ name: "no-tag" }, { sizeGb: "2 GB" }, { sizeGb: 2.345 }, { goodFor: [] }, { capabilities: ["telepathy"] }, { extra: 1 }, { license: undefined }]) {
+    for (const change of [{ name: "no-tag" }, { sizeGb: "2 GB" }, { sizeGb: 2.345 }, { goodFor: [] }, { capabilities: ["telepathy"] }, { extra: 1 }, { mixture: false }, { appleSilicon: "yes" }, { license: undefined }]) {
       assert.ok(broken(change).length > 0, JSON.stringify(change));
     }
   });

@@ -105,6 +105,14 @@
             "type": "string",
             "minLength": 2,
             "maxLength": 60
+          },
+          "mixture": {
+            "description": "Only for a mixture of experts (expert_count in the model's metadata): it answers quicker than its size suggests.",
+            "const": true
+          },
+          "appleSilicon": {
+            "description": "Only for a build made for Ollama's MLX engine (an -mlx tag): it is offered only on Macs with Apple silicon.",
+            "const": true
           }
         }
       }

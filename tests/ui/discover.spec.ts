@@ -75,3 +75,39 @@ test("a speed is shown only where it was measured, and says so", async ({ page, 
   await expect(model(page, "Llama 3.2 3B")).not.toContainText("tok/s");
   await api.json("/api/benchmark", { method: "DELETE" });
 });
+
+test("on a Mac the chip counts: a large model that fits can be slow, and the list and the download agree", async ({ page }) => {
+  await computer(page, { chip: "Apple M2 Pro", memoryBytes: 32 * GB });
+  await openDiscover(page);
+  await expect(model(page, "Qwen 3.8 27B")).toContainText("Runs slowly (estimate)");
+  await expect(model(page, "Gemma 4 26B for Mac")).toContainText("Tight fit");
+  for (const [label, text] of [["Qwen 3.8 27B", "expect it to be slow"], ["Gemma 4 26B for Mac", "slowly if other apps use a lot of memory"]] as const) {
+    await page.getByRole("button", { name: `Download ${label}`, exact: true }).click();
+    await expect(page.getByRole("dialog")).toContainText(text);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+});
+
+test("the builds for a Mac aren't listed on a PC", async ({ page }) => {
+  await computer(page, { platform: "linux", arch: "x64", memoryBytes: 64 * GB, gpu: { name: "GeForce RTX 4090", memoryBytes: 24 * GB } });
+  await openDiscover(page);
+  await expect(model(page, "Gemma 4 26B")).toBeVisible();
+  await expect(model(page, "Gemma 4 26B for Mac")).toHaveCount(0);
+});
+
+test("a model that measured slow is called slow, and the benchmark says what to try instead", async ({ page }) => {
+  await computer(page, { chip: "Apple M2 Pro", memoryBytes: 32 * GB });
+  const run = (id: number, name: string, tokensPerSecond: number) => ({
+    id, engine: "ollama", model: name, createdAt: Date.UTC(2026, 0, id), cold: false, tokens: 300, tokensPerSecond, promptPerSecond: 100, loadMs: 0, totalMs: 9000, protocol: 2, details: null,
+  });
+  await page.route("**/api/benchmark", (route) => route.fulfill({ json: { prompt: "Why?", results: [run(3, "qwen3.8:27b", 7.5), run(2, "gemma4:31b", 6), run(1, "qwen3.5:9b", 8)] } }));
+  await openDiscover(page);
+  await expect(model(page, "Qwen 3.5 9B")).toContainText("Runs slowly (measured here)");
+  await page.getByRole("button", { name: "Usage & benchmark" }).click();
+  await page.getByRole("tab", { name: "Benchmark" }).click();
+  const advice = page.getByRole("note", { name: "A quicker model" });
+  await expect(advice.first()).toContainText("qwen3.8:27b, gemma4:31b wrote fewer than 10 tokens a second here. GPT-OSS 20B should be quicker on this Mac (an estimate).");
+  await advice.first().getByRole("button", { name: "See it in Discover models" }).click();
+  await expect(page.getByRole("heading", { name: "Discover models" })).toBeVisible();
+});

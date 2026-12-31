@@ -44,7 +44,9 @@ The models Loam offers to download are in [`lib/catalog.json`](lib/catalog.json)
    size, license. It downloads no model.
 2. Add the entry. Capabilities are those on the model's page in [Ollama's library](https://ollama.com/library); `goodFor`
    is what someone would choose it for; `note` is a few plain words, without superlatives. Each field is described in
-   [`lib/catalog.schema.json`](lib/catalog.schema.json), which most editors read as you type.
+   [`lib/catalog.schema.json`](lib/catalog.schema.json), which most editors read as you type. Two are only for some models:
+   `mixture` for a mixture of experts, which answers quicker than its size suggests, and `appleSilicon` for a build made for
+   Ollama's MLX engine (an `-mlx` tag), which is offered only on Macs with Apple silicon.
 3. `npm run test:unit` checks the file, as CI does. `npm run catalog` alone compares every entry with the registry.
 
 A good catalog is short: a model earns its place by being the better choice for some computer or some use, and one that

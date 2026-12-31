@@ -497,6 +497,7 @@ export function AppShell() {
             engines={engines}
             tab={dashboardTab}
             onTab={setDashboardTab}
+            onDiscover={() => setScreen("discover")}
             onClose={() => setScreen("chat")}
             onOpenSidebar={() => setMobileOpen(true)}
           />

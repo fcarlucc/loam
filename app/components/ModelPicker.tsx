@@ -1,7 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { CATALOG, FIT_LABEL, fitFor, memoryFor } from "@/lib/catalog";
+import { catalogFor, FIT_LABEL, fitFor, memoryFor } from "@/lib/catalog";
 import { KIND_LABEL } from "@/lib/engines/presets";
 import type { EngineModels, ModelChoice } from "@/lib/types";
 import { CheckIcon, ChevronUpIcon, CubeIcon, DownloadIcon, PlusIcon } from "./icons";
@@ -94,8 +94,8 @@ export function ModelPicker({
   // Models that fit this computer first; ones too big for it last. Offered under the built-in Ollama.
   const order = { good: 0, tight: 1, slow: 2, "too-big": 3 };
   const downloadable = (installed: string[]) =>
-    CATALOG.filter((c) => !installed.includes(c.name))
-      .map((c) => ({ ...c, fit: memory === null ? null : fitFor(c.sizeGb, memory) }))
+    catalogFor(memory).filter((c) => !installed.includes(c.name))
+      .map((c) => ({ ...c, fit: memory === null ? null : fitFor(c, memory) }))
       .sort((a, b) => (a.fit && b.fit ? order[a.fit] - order[b.fit] : 0));
   const startInstall = (target: Installing) => {
     setOpen(false);

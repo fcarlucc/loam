@@ -1,6 +1,6 @@
 {
   "$schema": "./catalog.schema.json",
-  "checked": "2026-12-25",
+  "checked": "2026-12-31",
   "models": [
     {
       "name": "lfm3:1.7b",
@@ -111,6 +111,19 @@
       "license": "MIT"
     },
     {
+      "name": "gemma4:12b-mlx",
+      "label": "Gemma 4 12B for Mac",
+      "family": "Gemma",
+      "parameters": "11.9B",
+      "quantization": "NVFP4",
+      "sizeGb": 7.7,
+      "capabilities": ["vision", "tools", "reasoning"],
+      "goodFor": ["chat", "vision"],
+      "note": "Made for Apple silicon",
+      "license": "Apache-2.0",
+      "appleSilicon": true
+    },
+    {
       "name": "gemma4:12b",
       "label": "Gemma 4 12B",
       "family": "Gemma",
@@ -132,7 +145,8 @@
       "capabilities": ["tools", "reasoning"],
       "goodFor": ["chat", "reasoning", "coding"],
       "note": "OpenAI's open model",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "mixture": true
     },
     {
       "name": "qwen3.8:27b",
@@ -145,6 +159,33 @@
       "goodFor": ["chat", "coding", "reasoning", "vision"],
       "note": "Strong at code and long tasks",
       "license": "Apache-2.0"
+    },
+    {
+      "name": "gemma4:26b-mlx",
+      "label": "Gemma 4 26B for Mac",
+      "family": "Gemma",
+      "parameters": "25.2B",
+      "quantization": "NVFP4",
+      "sizeGb": 18.3,
+      "capabilities": ["vision", "tools", "reasoning"],
+      "goodFor": ["chat", "reasoning", "vision"],
+      "note": "Mixture of experts, for Apple silicon",
+      "license": "Apache-2.0",
+      "mixture": true,
+      "appleSilicon": true
+    },
+    {
+      "name": "gemma4:26b",
+      "label": "Gemma 4 26B",
+      "family": "Gemma",
+      "parameters": "25.2B",
+      "quantization": "Q4_K_M",
+      "sizeGb": 18.7,
+      "capabilities": ["vision", "tools", "reasoning"],
+      "goodFor": ["chat", "reasoning", "vision"],
+      "note": "Mixture of experts: quick for its size",
+      "license": "Apache-2.0",
+      "mixture": true
     },
     {
       "name": "muse-glimmer-1.5:30b",
@@ -180,7 +221,8 @@
       "capabilities": ["vision", "tools", "reasoning"],
       "goodFor": ["chat", "coding", "vision"],
       "note": "Mixture of experts: quick for its size",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "mixture": true
     },
     {
       "name": "gpt-oss:120b",
@@ -192,7 +234,8 @@
       "capabilities": ["tools", "reasoning"],
       "goodFor": ["chat", "reasoning", "coding"],
       "note": "For 96 GB of memory and more",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "mixture": true
     }
   ]
 }

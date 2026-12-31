@@ -4,17 +4,51 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fitDetail, fitFor, memoryFor, modelBudgetGb } from "../../lib/catalog.ts";
+import { CATALOG, catalogFor, catalogModel, fitDetail, fitFor, memoryFor, modelBudgetGb } from "../../lib/catalog.ts";
 import { parseNvidiaSmi, sysfsGpu } from "../../lib/system.ts";
 
 const GB = 1024 ** 3;
 const fits = (memory, sizes) => sizes.map((size) => fitFor(size, memory));
 
-test("a Mac keeps its rule: three quarters of the memory can hold a model", () => {
-  const mac = memoryFor({ chip: "Apple M2 Pro", memoryBytes: 32 * GB, platform: "darwin", arch: "arm64", gpu: null });
+const mac = (chip, gb) => memoryFor({ chip, memoryBytes: gb * GB, platform: "darwin", arch: "arm64", gpu: null });
+
+test("a Mac whose chip isn't known is judged by its memory: three quarters can hold a model", () => {
+  const mac = memoryFor({ chip: "Apple M99 Pro", memoryBytes: 32 * GB, platform: "darwin", arch: "arm64", gpu: null });
   assert.deepEqual(mac, { kind: "unified", ramGb: 32 });
   assert.equal(modelBudgetGb(mac), 24);
   assert.deepEqual(fits(mac, [4.9, 17.7, 20, 43]), ["good", "good", "tight", "too-big"]);
+});
+
+test("on Apple silicon the chip decides whether a model that fits is slow", () => {
+  assert.deepEqual(mac("Apple M2 Pro", 32), { kind: "unified", ramGb: 32, gbPerSecond: 200 });
+  // 200 GB/s: 10 tokens a second with 14 GB to read for each. What doesn't fit is too big before it is slow.
+  assert.deepEqual(fits(mac("Apple M2 Pro", 32), [4.9, 13.9, 17.7, 20, 43]), ["good", "good", "slow", "slow", "too-big"]);
+  assert.deepEqual(fits(mac("Apple M4 Max", 64), [17.7, 20.4]), ["good", "good"]);
+  assert.deepEqual(fits(mac("Apple M4", 32), [8.0, 17.7]), ["good", "slow"]);
+  assert.deepEqual(fits(mac("Apple M1", 16), [3.3, 6.6]), ["good", "slow"]);
+  assert.match(fitDetail("slow", mac("Apple M2 Pro", 32)), /this chip/);
+});
+
+test("Apple's chips are told apart, the lower figure where one name has two; any other isn't guessed", () => {
+  const speed = (chip) => mac(chip, 32).gbPerSecond;
+  assert.deepEqual(["Apple M1", "Apple M3 Pro", "Apple M3 Max", "Apple M4 Max", "Apple M5 Max", "Apple M5 Ultra"].map(speed), [68, 150, 300, 410, 460, 1228]);
+  for (const chip of [null, "Apple M9", "Apple M4 Ultra", "Apple M1 (Virtual)", "Apple A18 Pro", "Test chip"]) {
+    assert.deepEqual(mac(chip, 32), { kind: "unified", ramGb: 32 }, chip);
+  }
+});
+
+test("a mixture of experts isn't slow for its size, but still has to fit", () => {
+  const m = catalogModel("gemma4:26b");
+  assert.equal(m.mixture, true);
+  assert.deepEqual([24, 32, 64].map((gb) => fitFor(m, mac("Apple M2 Pro", gb))), ["too-big", "tight", "good"]);
+  assert.equal(fitFor(m.sizeGb, mac("Apple M2 Pro", 64)), "slow", "the size alone, as for a model that isn't known");
+});
+
+test("the builds for Apple silicon are offered only there", () => {
+  const offered = (memory) => catalogFor(memory).filter((m) => m.appleSilicon).length;
+  assert.ok(offered(mac("Apple M2 Pro", 32)) > 0);
+  for (const memory of [null, { kind: "cpu", ramGb: 32, intelMac: true }, { kind: "gpu", ramGb: 64, gpuGb: 24 }]) assert.equal(offered(memory), 0);
+  assert.ok(CATALOG.filter((m) => m.name.endsWith("-mlx")).every((m) => m.appleSilicon));
 });
 
 test("an Intel Mac runs models on the processor, whatever its graphics card", () => {
